@@ -8,7 +8,7 @@ from .naming import folder_inside, safe_name
 from .palettequantization import quantized, palette_of
 from .vox import write_vox, single_color_palette
 from .voxcollection import write_collection
-from .voxelpainting import Picture, hunyuan_occupancy, painted_voxels, views_of
+from .voxelpainting import VIEWS, Picture, hunyuan_occupancy, painted_voxels, views_of
 from .meshvoxelization import textured_mesh_voxels
 from .voxelextraction import (voxel_points, rotated_to_z_up, rotated_to_z_up_in_grid, fitted, size_of,
                               grid_resolution_of, placed_in_grid, grid_size_of, with_filled_interior)
@@ -340,26 +340,36 @@ class PaintVoxelsFromViews:
                 "voxel": ("VOXEL", {"tooltip": "Hunyuan3D voxels, from VAEDecodeHunyuan3D."}),
                 "threshold": ("FLOAT", {"default": 0.6, "min": -1.0, "max": 1.0, "step": 0.01,
                                         "tooltip": "Hunyuan3D cells above this value are solid."}),
-                "front": ("IMAGE", {"tooltip": "The front picture, painting the voxels it sees."}),
-                "front_mask": ("MASK",),
             },
             "optional": {
-                "side": ("IMAGE", {"tooltip": "The side picture, painting both sides, mirrored on the far one."}),
-                "side_mask": ("MASK",),
-                "side_faces": (["left", "right"], {"default": "left", "tooltip": (
-                    "The way the subject faces in the side picture. It paints that side, and the other side "
-                    "takes it mirrored.")}),
-                "back": ("IMAGE", {"tooltip": "The back picture, painting the voxels it sees."}),
+                "front": ("IMAGE", {"tooltip": "The subject from the front."}),
+                "front_mask": ("MASK",),
+                "left": ("IMAGE", {"tooltip": (
+                    "The subject's left side, facing left in the picture. Without a right picture, it also "
+                    "paints the right side, mirrored.")}),
+                "left_mask": ("MASK",),
+                "right": ("IMAGE", {"tooltip": (
+                    "The subject's right side, facing right in the picture. Without a left picture, it also "
+                    "paints the left side, mirrored.")}),
+                "right_mask": ("MASK",),
+                "back": ("IMAGE", {"tooltip": "The subject from behind, its left on the left of the picture."}),
                 "back_mask": ("MASK",),
+                "top": ("IMAGE", {"tooltip": (
+                    "The subject from above, its front at the bottom of the picture and its left on the right.")}),
+                "top_mask": ("MASK",),
+                "bottom": ("IMAGE", {"tooltip": (
+                    "The subject from below, its front at the top of the picture and its left on the right.")}),
+                "bottom_mask": ("MASK",),
             },
         }
 
-    def paint(self, voxel, threshold, front, front_mask, side=None, side_mask=None, side_faces="left", back=None,
-              back_mask=None):
-        def picture(image, mask, name):
-            return Picture(*premultiplied_image(image, mask, name)) if image is not None else None
-        pictures = views_of(picture(front, front_mask, "front"), picture(side, side_mask, "side"), side_faces,
-                            picture(back, back_mask, "back"))
+    def paint(self, voxel, threshold, **inputs):
+        def picture(view):
+            image = inputs.get(view)
+            if image is None:
+                return None
+            return Picture(*premultiplied_image(image, inputs.get(f"{view}_mask"), view))
+        pictures = views_of(**{view: picture(view) for view in VIEWS})
         painted = painted_voxels(hunyuan_occupancy(voxel, threshold), pictures)
         print(f"[PaintVoxelsFromViews] {painted.data.shape[0]} surface voxels painted from {', '.join(pictures)}")
         return (painted,)

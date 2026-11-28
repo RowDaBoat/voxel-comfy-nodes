@@ -7,13 +7,23 @@ from .voxelextraction import face_neighbor_maximum, nearest_shell_cells
 from .viewloading import bounds_of
 
 
+VIEWS = ("front", "left", "right", "back", "top", "bottom")
 VIEW_DIRECTIONS = {
     "front": (0.0, 0.0, 1.0),
     "back": (0.0, 0.0, -1.0),
     "left": (1.0, 0.0, 0.0),
     "right": (-1.0, 0.0, 0.0),
+    "top": (0.0, 1.0, 0.0),
+    "bottom": (0.0, -1.0, 0.0),
 }
-HORIZONTAL_AXES = {"front": (0, 1), "back": (0, -1), "left": (2, -1), "right": (2, 1)}
+PICTURE_AXES = {
+    "front": ((0, 1), (1, -1)),
+    "back": ((0, -1), (1, -1)),
+    "left": ((2, -1), (1, -1)),
+    "right": ((2, 1), (1, -1)),
+    "top": ((0, 1), (2, 1)),
+    "bottom": ((0, 1), (2, -1)),
+}
 OPAQUE = 0.5
 NORMAL_RADIUS = 2
 
@@ -58,27 +68,30 @@ def normals_of(occupied):
 
 
 def visible_from(occupied, view):
-    axis = 2 if view in ("front", "back") else 0
+    direction = VIEW_DIRECTIONS[view]
+    axis = max(range(3), key=lambda dimension: abs(direction[dimension]))
     length = occupied.shape[axis]
     positions = torch.arange(length).view([length if dimension == axis else 1 for dimension in range(3)])
-    if view in ("front", "left"):
+    if direction[axis] > 0:
         first = torch.where(occupied, positions, -1).amax(dim=axis, keepdim=True)
     else:
         first = torch.where(occupied, positions, length).amin(dim=axis, keepdim=True)
     return occupied & (positions == first)
 
 
+def along(cells, extents, axis, direction):
+    low, high = extents[axis]
+    position = (cells[:, axis].float() - low + 0.5) / (high - low + 1)
+    return position if direction > 0 else 1 - position
+
+
 def picture_coordinates(cells, extents, view, picture):
-    horizontal_axis, direction = HORIZONTAL_AXES[view]
+    (horizontal_axis, horizontal_direction), (vertical_axis, vertical_direction) = PICTURE_AXES[view]
     if picture.mirrored:
-        direction = -direction
+        horizontal_direction = -horizontal_direction
     left, top, right, bottom = bounds_of(picture.alpha >= OPAQUE)
-    low, high = extents[horizontal_axis]
-    across = (cells[:, horizontal_axis].float() - low + 0.5) / (high - low + 1)
-    if direction < 0:
-        across = 1 - across
-    low_y, high_y = extents[1]
-    down = 1 - (cells[:, 1].float() - low_y + 0.5) / (high_y - low_y + 1)
+    across = along(cells, extents, horizontal_axis, horizontal_direction)
+    down = along(cells, extents, vertical_axis, vertical_direction)
     columns = (left + across * (right - left)).long().clamp(0, picture.alpha.shape[1] - 1)
     rows = (top + down * (bottom - top)).long().clamp(0, picture.alpha.shape[0] - 1)
     return columns.numpy(), rows.numpy()
@@ -119,15 +132,14 @@ def spread_colors(occupied, cells, colors, painted):
     return torch.where((sources >= 0)[:, None], colors[painted][sources.clamp(min=0)], colors)
 
 
-def views_of(front, side=None, side_faces="left", back=None):
-    pictures = {"front": front}
-    if side is not None:
-        other_side = "right" if side_faces == "left" else "left"
-        pictures[side_faces] = side
-        pictures[other_side] = Picture(side.pixels, side.alpha, mirrored=True)
-    if back is not None:
-        pictures["back"] = back
-    return pictures
+def views_of(**pictures):
+    pictures = {view: picture for view, picture in pictures.items() if picture is not None}
+    for side, other_side in (("left", "right"), ("right", "left")):
+        if side in pictures and other_side not in pictures:
+            pictures[other_side] = Picture(pictures[side].pixels, pictures[side].alpha, mirrored=True)
+    if not pictures:
+        raise ValueError("connect at least one picture with its mask")
+    return {view: pictures[view] for view in VIEWS if view in pictures}
 
 
 def painted_voxels(occupied, pictures):

@@ -656,21 +656,23 @@
         {
           "name": "front",
           "type": "IMAGE",
-          "link": 24
+          "link": 24,
+          "shape": 7
         },
         {
           "name": "front_mask",
           "type": "MASK",
-          "link": 25
+          "link": 25,
+          "shape": 7
         },
         {
-          "name": "side",
+          "name": "left",
           "type": "IMAGE",
           "link": 26,
           "shape": 7
         },
         {
-          "name": "side_mask",
+          "name": "left_mask",
           "type": "MASK",
           "link": 27,
           "shape": 7
@@ -706,8 +708,7 @@
       "mode": 0,
       "title": "Paint Hunyuan3D Voxels from Views",
       "widgets_values": [
-        0.6,
-        "left"
+        0.6
       ]
     },
     {
@@ -838,7 +839,7 @@
       "mode": 0,
       "title": "Front, side and back to .vox with Hunyuan3D-2mv",
       "widgets_values": [
-        "## Front, side and back to .vox with Hunyuan3D-2mv\n1. Upload the front picture on **Front View**, the profile on **Side View** and the subject from behind on **Back View**, all with the background in alpha and at the same pixel scale.\n2. Keep **side_faces** on `left`: the side goes through the left output into Hunyuan's left view.\n3. Set **maximum_size** on **Save Voxel Model**: the voxels along the model's longest axis.\n4. Press **Run**, then **Download** on Save Voxel Model. **Preview Mesh** shows the shape.\n\n**Paint Hunyuan3D Voxels from Views** colors the model from the pictures: each surface voxel takes the pixel of the picture it faces most, the side picture paints both sides, mirrored on the far one, and voxels no picture sees take the nearest painted color. Keep its **side_faces** the same as the framing node's.\n\nWithout a back picture, select **Back View** and **Encode Back** and press Ctrl+B.\n\nThe KSampler is set for the turbo checkpoint, 10 steps at cfg 1. With `hunyuan3d-dit-v2-mv_fp16.safetensors` raise steps to about 30 and cfg to about 5.\n\nEvery Run uses a new seed; set control_after_generate to fixed to repeat one."
+        "## Front, side and back to .vox with Hunyuan3D-2mv\n1. Upload the front picture on **Front View**, the profile on **Side View** and the subject from behind on **Back View**, all with the background in alpha and at the same pixel scale.\n2. Keep **side_faces** on `left`: the side goes through the left output into Hunyuan's left view.\n3. Set **maximum_size** on **Save Voxel Model**: the voxels along the model's longest axis.\n4. Press **Run**, then **Download** on Save Voxel Model. **Preview Mesh** shows the shape.\n\n**Paint Hunyuan3D Voxels from Views** colors the model from the pictures: each surface voxel takes the pixel of the picture it faces most, and voxels no picture sees take the nearest painted color. Every picture is optional. The side picture goes into its **left**, matching side_faces `left`; with side_faces `right` move it to **right**. A single side picture also paints the other side, mirrored. Load Image nodes into **top** (front at the bottom of the picture) and **bottom** (front at the top) paint those too, left on the right as in the front picture.\n\nWithout a back picture, select **Back View** and **Encode Back** and press Ctrl+B.\n\nThe KSampler is set for the turbo checkpoint, 10 steps at cfg 1. With `hunyuan3d-dit-v2-mv_fp16.safetensors` raise steps to about 30 and cfg to about 5.\n\nEvery Run uses a new seed; set control_after_generate to fixed to repeat one."
       ]
     }
   ],

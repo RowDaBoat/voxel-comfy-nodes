@@ -258,19 +258,35 @@ def halves_picture(left_color, right_color):
     return image, mask
 
 
+def rows_picture(top_color, bottom_color):
+    image = torch.zeros(1, 40, 40, 3)
+    mask = torch.ones(1, 40, 40)
+    image[0, 5:20, 10:30] = torch.tensor(top_color)
+    image[0, 20:35, 10:30] = torch.tensor(bottom_color)
+    mask[0, 5:35, 10:30] = 0.0
+    return image, mask
+
+
 class PaintTests(unittest.TestCase):
     def setUp(self):
         sys.modules["folder_paths"] = fake_folder_paths(tempfile.mkdtemp())
         self.nodes = importlib.import_module("comfyui_vox.nodes")
 
-    def paint(self, side=True, back=True):
-        front, front_mask = halves_picture(RED, BLUE)
-        side_image, side_mask = halves_picture(CYAN, MAGENTA) if side else (None, None)
-        back_image, back_mask = halves_picture(YELLOW, GREEN) if back else (None, None)
-        painted, = self.nodes.PaintVoxelsFromViews().paint(hunyuan_box(), 0.5, front, front_mask, side_image, side_mask,
-                                                          "left", back_image, back_mask)
+    def painted(self, voxel=None, **pictures):
+        inputs = {}
+        for view, (image, mask) in pictures.items():
+            inputs[view], inputs[f"{view}_mask"] = image, mask
+        painted, = self.nodes.PaintVoxelsFromViews().paint(voxel or hunyuan_box(), 0.5, **inputs)
         return {tuple(cell): tuple(round(channel, 3) for channel in color)
                 for cell, color in zip(painted.data.tolist(), painted.voxel_colors.tolist())}
+
+    def paint(self, side=True, back=True):
+        pictures = {"front": halves_picture(RED, BLUE)}
+        if side:
+            pictures["left"] = halves_picture(CYAN, MAGENTA)
+        if back:
+            pictures["back"] = halves_picture(YELLOW, GREEN)
+        return self.painted(**pictures)
 
     def test_only_the_surface_is_kept(self):
         colors = self.paint()
@@ -283,10 +299,7 @@ class PaintTests(unittest.TestCase):
         self.assertEqual(colors[(10, 10, 9)], BLUE)
 
     def test_shapes_on_the_subjects_left_in_hunyuans_grid_stay_on_its_left(self):
-        front, front_mask = halves_picture(RED, BLUE)
-        painted, = self.nodes.PaintVoxelsFromViews().paint(hunyuan_box(subject_left_bump=True), 0.5, front, front_mask)
-        cells = {tuple(cell): tuple(round(channel, 3) for channel in color)
-                 for cell, color in zip(painted.data.tolist(), painted.voxel_colors.tolist())}
+        cells = self.painted(hunyuan_box(subject_left_bump=True), front=halves_picture(RED, BLUE))
         self.assertEqual(cells[(BOX_HIGH[0] - 2, 10, BOX_HIGH[2])], BLUE)
 
     def test_the_side_picture_paints_both_sides_with_the_front_forward(self):
@@ -318,6 +331,44 @@ class PaintTests(unittest.TestCase):
         colors = self.paint(back=False)
         self.assertIn(colors[(8, 10, 6)], {RED, BLUE, CYAN, MAGENTA})
 
+    def test_the_right_picture_paints_the_right_side_and_the_left_mirrored(self):
+        colors = self.painted(right=halves_picture(CYAN, MAGENTA))
+        self.assertEqual(colors[(4, 10, 8)], MAGENTA)
+        self.assertEqual(colors[(4, 10, 7)], CYAN)
+        self.assertEqual(colors[(11, 10, 8)], MAGENTA)
+        self.assertEqual(colors[(11, 10, 7)], CYAN)
+
+    def test_left_and_right_pictures_each_paint_their_own_side(self):
+        colors = self.painted(left=halves_picture(CYAN, MAGENTA), right=halves_picture(RED, BLUE))
+        self.assertEqual(colors[(11, 10, 8)], CYAN)
+        self.assertEqual(colors[(4, 10, 8)], BLUE)
+
+    def test_the_top_has_the_front_at_the_bottom_and_the_left_on_the_right(self):
+        across = self.painted(top=halves_picture(RED, BLUE))
+        self.assertEqual(across[(5, 17, 8)], RED)
+        self.assertEqual(across[(10, 17, 8)], BLUE)
+        depth = self.painted(top=rows_picture(YELLOW, GREEN))
+        self.assertEqual(depth[(8, 17, 8)], GREEN)
+        self.assertEqual(depth[(8, 17, 7)], YELLOW)
+
+    def test_the_bottom_has_the_front_at_the_top_and_the_left_on_the_right(self):
+        across = self.painted(bottom=halves_picture(RED, BLUE))
+        self.assertEqual(across[(5, 2, 8)], RED)
+        self.assertEqual(across[(10, 2, 8)], BLUE)
+        depth = self.painted(bottom=rows_picture(YELLOW, GREEN))
+        self.assertEqual(depth[(8, 2, 8)], YELLOW)
+        self.assertEqual(depth[(8, 2, 7)], GREEN)
+
+    def test_the_top_and_bottom_paint_over_colors_spread_from_the_sides(self):
+        colors = self.painted(front=halves_picture(RED, BLUE), top=halves_picture(CYAN, CYAN),
+                              bottom=halves_picture(MAGENTA, MAGENTA))
+        self.assertEqual(colors[(8, 17, 7)], CYAN)
+        self.assertEqual(colors[(8, 2, 7)], MAGENTA)
+
+    def test_without_any_picture_it_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.painted()
+
     def test_the_front_alone_paints_every_voxel(self):
         colors = self.paint(side=False, back=False)
         self.assertEqual(colors[(5, 10, 9)], RED)
@@ -328,7 +379,7 @@ class PaintTests(unittest.TestCase):
         sys.modules["folder_paths"] = fake_folder_paths(directory)
         self.nodes.folder_paths = sys.modules["folder_paths"]
         front, front_mask = halves_picture(RED, BLUE)
-        painted, = self.nodes.PaintVoxelsFromViews().paint(hunyuan_box(), 0.5, front, front_mask)
+        painted, = self.nodes.PaintVoxelsFromViews().paint(hunyuan_box(), 0.5, front=front, front_mask=front_mask)
         self.nodes.SaveVoxelsAsVox().save(painted, "test", "y", 64, 64, "#ff8000", 0.5, 0, "fit", False)
         size, voxels, palette = read_vox(os.path.join(directory, "test_00001_.vox"))
         self.assertEqual(size, (8, 4, 16))
@@ -339,7 +390,7 @@ class PaintTests(unittest.TestCase):
     def test_a_picture_without_alpha_is_refused(self):
         front, _ = halves_picture(RED, BLUE)
         with self.assertRaises(ValueError):
-            self.nodes.PaintVoxelsFromViews().paint(hunyuan_box(), 0.5, front, torch.zeros(1, 64, 64))
+            self.nodes.PaintVoxelsFromViews().paint(hunyuan_box(), 0.5, front=front, front_mask=torch.zeros(1, 64, 64))
 
 
 CUBE_FACES = {
