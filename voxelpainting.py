@@ -34,7 +34,7 @@ class Picture:
 
 def hunyuan_occupancy(voxel, threshold):
     grid = voxel.data[0].float().cpu() > threshold
-    return grid.permute(2, 1, 0).flip(0)
+    return grid.permute(2, 1, 0)
 
 
 def surface_of(occupied):

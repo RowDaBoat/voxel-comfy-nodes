@@ -238,12 +238,14 @@ RED, BLUE, GREEN, CYAN, MAGENTA, YELLOW = ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.
 BOX_LOW, BOX_HIGH, GRID_SIDE = (4, 2, 6), (12, 18, 10), 24
 
 
-def hunyuan_box():
+def hunyuan_box(subject_left_bump=False):
     data = torch.zeros(1, GRID_SIDE, GRID_SIDE, GRID_SIDE)
     for x in range(BOX_LOW[0], BOX_HIGH[0]):
         for y in range(BOX_LOW[1], BOX_HIGH[1]):
             for z in range(BOX_LOW[2], BOX_HIGH[2]):
-                data[0, z, y, GRID_SIDE - 1 - x] = 1.0
+                data[0, z, y, x] = 1.0
+    if subject_left_bump:
+        data[0, BOX_HIGH[2], 10, BOX_HIGH[0] - 2] = 1.0
     return FakeVoxel(data)
 
 
@@ -279,6 +281,13 @@ class PaintTests(unittest.TestCase):
         colors = self.paint()
         self.assertEqual(colors[(5, 10, 9)], RED)
         self.assertEqual(colors[(10, 10, 9)], BLUE)
+
+    def test_shapes_on_the_subjects_left_in_hunyuans_grid_stay_on_its_left(self):
+        front, front_mask = halves_picture(RED, BLUE)
+        painted, = self.nodes.PaintVoxelsFromViews().paint(hunyuan_box(subject_left_bump=True), 0.5, front, front_mask)
+        cells = {tuple(cell): tuple(round(channel, 3) for channel in color)
+                 for cell, color in zip(painted.data.tolist(), painted.voxel_colors.tolist())}
+        self.assertEqual(cells[(BOX_HIGH[0] - 2, 10, BOX_HIGH[2])], BLUE)
 
     def test_the_side_picture_paints_both_sides_with_the_front_forward(self):
         colors = self.paint()
