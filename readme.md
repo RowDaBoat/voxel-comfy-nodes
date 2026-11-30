@@ -94,7 +94,7 @@ The painter only takes the front: **Frame Front for Delight** puts it on gray (*
 2. List the parts on **Generate Part Views**, one per line, as `name` or `name: description`: the name names the part's folder and pictures, the description tells GPT Image which part of the concept art it is.
 3. Pick the views, then **Run** and **Download**.
 
-Each part's front is drawn from the concept art, then each other view from that front and the concept art, all on a transparent background. **directives** is added to every prompt, with `{part}`, `{description}` and `{view}` replaced; **front_prompt** and **view_prompt** are the rest of each prompt. The views follow Paint Hunyuan3D Voxels from Views: left and right have the part's front towards that side of the picture, back has its left on the left, top has its front at the bottom and bottom its front at the top.
+Each part's front is drawn from the concept art, then each other view from that front alone, so the concept art's camera angle and neighboring objects stay out of them, all on a transparent background. **directives** is added to every prompt, with `{part}`, `{description}` and `{view}` replaced; **front_prompt** and **view_prompt** are the rest of each prompt. The views follow Paint Hunyuan3D Voxels from Views: left and right have the part's front towards that side of the picture, back has its left on the left, top has its front at the bottom and bottom its front at the top.
 
 Every run saves `output/<name>_<number>.zip`, with a `<part>/<part>-<view>.png` picture per view, and the same pictures in `output/<name>_<number>/`; the zip is rewritten after every view, so a failed run keeps the views it finished.
 

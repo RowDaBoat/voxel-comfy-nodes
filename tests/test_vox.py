@@ -892,18 +892,17 @@ class PartViewsTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.partviews.parts_of(text)
 
-    def test_every_part_gets_a_front_from_the_concept_and_each_view_from_the_front(self):
+    def test_every_part_gets_a_front_from_the_concept_and_each_view_from_the_front_alone(self):
         graph = self.generate()
         images = self.of_type(graph, "OpenAIGPTImageNodeV2")
         self.assertEqual(len(images), 10)
-        fronts = [node for node in images if "model.images.image_2" not in node["inputs"]]
+        fronts = [node for node in images if node["inputs"]["model.images.image_1"] == ["7", 0]]
         self.assertEqual(len(fronts), 2)
-        self.assertTrue(all(node["inputs"]["model.images.image_1"] == ["7", 0] for node in fronts))
         front_ids = {id for id, node in graph.items() if node in fronts}
         for node in images:
             if node not in fronts:
                 self.assertIn(node["inputs"]["model.images.image_1"][0], front_ids)
-                self.assertEqual(node["inputs"]["model.images.image_2"], ["7", 0])
+                self.assertNotIn("model.images.image_2", node["inputs"])
 
     def test_pictures_ask_for_a_transparent_background_with_the_chosen_settings(self):
         node = self.of_type(self.generate(quality="high", size="1536x1024"), "OpenAIGPTImageNodeV2")[0]
@@ -917,8 +916,8 @@ class PartViewsTests(unittest.TestCase):
         prompts = [node["inputs"]["prompt"] for node in images]
         self.assertIn("the street lamp", prompts[0])
         self.assertTrue(all(prompt.endswith("Keep lamp unlit.") for prompt in prompts))
-        self.assertTrue(any("its front towards the left of the picture" in prompt for prompt in prompts))
-        self.assertTrue(any("its front at the bottom of the picture" in prompt for prompt in prompts))
+        self.assertTrue(any("only its edge along the left of the picture" in prompt for prompt in prompts))
+        self.assertTrue(any("only its top edge along the bottom of the picture" in prompt for prompt in prompts))
 
     def test_saves_name_each_view_and_follow_each_other(self):
         graph = self.generate(right=False, top=False)

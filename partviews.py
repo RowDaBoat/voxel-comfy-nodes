@@ -19,24 +19,48 @@ SIZES = ("1024x1024", "1024x1536", "1536x1024", "2048x2048", "auto")
 LEGACY_SIZES = ("auto", "1024x1024", "1024x1536", "1536x1024")
 OPTIONAL_VIEWS = ("back", "left", "right", "top", "bottom")
 VIEW_DESCRIPTIONS = {
-    "front": "straight from the front",
-    "back": "straight from behind, its left side on the left of the picture",
-    "left": "straight from its left side, its front towards the left of the picture",
-    "right": "straight from its right side, its front towards the right of the picture",
-    "top": "straight from above, its front at the bottom of the picture and its left side on the right",
-    "bottom": "straight from below, its front at the top of the picture and its left side on the right",
+    "front": (
+        "as a front elevation: the camera looks straight at its front face, so its top, bottom and sides are not "
+        "visible"
+    ),
+    "back": (
+        "as a back elevation: turned around so the camera looks straight at its back face; its front face is not "
+        "visible, and its left side is on the left of the picture"
+    ),
+    "left": (
+        "as a left side elevation: turned so the camera looks straight at its left side; its front face is not "
+        "visible, only its edge along the left of the picture"
+    ),
+    "right": (
+        "as a right side elevation: turned so the camera looks straight at its right side; its front face is not "
+        "visible, only its edge along the right of the picture"
+    ),
+    "top": (
+        "as a top plan view: the camera looks straight down at its top face from directly above; its front face is "
+        "not visible, only its top edge along the bottom of the picture, and its left side is on the right"
+    ),
+    "bottom": (
+        "as a bottom plan view: the camera looks straight up at its underside from directly below; its front face is "
+        "not visible, only its bottom edge along the top of the picture, and its left side is on the right"
+    ),
 }
 DEFAULT_DIRECTIVES = (
-    "Show only the {part}: no other objects, no floor, no cast shadow, no text or labels.\n"
+    "Show only the {part}: no other objects, no floor, no cast shadow, and no added text, labels or captions; "
+    "keep the markings the {part} itself has.\n"
     "Flat, even, shadowless lighting that shows the true colors of its materials, "
     "with no highlights, reflections or ambient occlusion.\n"
-    "Orthographic view without perspective, the whole {part} centered in the picture with a small margin.\n"
+    "A flat technical-drawing view: orthographic, no perspective or vanishing points, the camera square to the "
+    "{part}, the whole {part} centered in the picture with a small margin.\n"
     "Transparent background."
 )
-DEFAULT_FRONT_PROMPT = "The image is concept art of a scene. Draw only the {part}, {description}, seen {view}."
+DEFAULT_FRONT_PROMPT = (
+    "The image is concept art of a scene, drawn from an angled camera. Draw only the {part}, {description}, {view}. "
+    "Ignore the camera angle and perspective of the concept art, and leave out anything attached to the {part} that "
+    "is not part of it."
+)
 DEFAULT_VIEW_PROMPT = (
-    "The first image shows the {part} from the front, the second is the concept art it comes from. "
-    "Draw the same {part}, identical in shape, proportions, colors and details, seen {view}."
+    "The image shows the {part} as a front elevation. Draw the same {part}, identical in shape, proportions, colors "
+    "and details, {view}. Do not repeat the front view."
 )
 
 
@@ -121,7 +145,7 @@ def part_views_graph(builder, concept, parts, views, prompts, settings, folder):
                 image = front
             else:
                 image = builder.node(GPT_IMAGE_NODE, **gpt_image_inputs(
-                    prompt_for(view_prompt, directives, part, view), [front.out(0), concept], settings))
+                    prompt_for(view_prompt, directives, part, view), [front.out(0)], settings))
             save_inputs = {"image": image.out(0), "folder": folder, "part": part.name, "view": view}
             if previous is not None:
                 save_inputs["previous"] = previous
