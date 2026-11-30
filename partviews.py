@@ -1,0 +1,164 @@
+import io
+import os
+import zipfile
+from dataclasses import dataclass
+
+import numpy
+from PIL import Image
+
+from .naming import safe_name
+
+
+GPT_IMAGE_NODE = "OpenAIGPTImageNodeV2"
+SAVE_NODE = "SavePartView"
+MODELS = ("gpt-image-2.5-flare", "gpt-image-2.5-sunburst", "gpt-image-1.5")
+LEGACY_MODEL = "gpt-image-1.5"
+QUALITIES = ("low", "medium", "high", "xhigh", "max")
+LEGACY_QUALITIES = ("low", "medium", "high")
+SIZES = ("1024x1024", "1024x1536", "1536x1024", "2048x2048", "auto")
+LEGACY_SIZES = ("auto", "1024x1024", "1024x1536", "1536x1024")
+OPTIONAL_VIEWS = ("back", "left", "right", "top", "bottom")
+VIEW_DESCRIPTIONS = {
+    "front": "straight from the front",
+    "back": "straight from behind, its left side on the left of the picture",
+    "left": "straight from its left side, its front towards the left of the picture",
+    "right": "straight from its right side, its front towards the right of the picture",
+    "top": "straight from above, its front at the bottom of the picture and its left side on the right",
+    "bottom": "straight from below, its front at the top of the picture and its left side on the right",
+}
+DEFAULT_DIRECTIVES = (
+    "Show only the {part}: no other objects, no floor, no cast shadow, no text or labels.\n"
+    "Flat, even, shadowless lighting that shows the true colors of its materials, "
+    "with no highlights, reflections or ambient occlusion.\n"
+    "Orthographic view without perspective, the whole {part} centered in the picture with a small margin.\n"
+    "Transparent background."
+)
+DEFAULT_FRONT_PROMPT = "The image is concept art of a scene. Draw only the {part}, {description}, seen {view}."
+DEFAULT_VIEW_PROMPT = (
+    "The first image shows the {part} from the front, the second is the concept art it comes from. "
+    "Draw the same {part}, identical in shape, proportions, colors and details, seen {view}."
+)
+
+
+@dataclass
+class Part:
+    name: str
+    description: str
+
+
+@dataclass
+class ImageSettings:
+    model: str
+    quality: str
+    size: str
+
+
+def parts_of(text):
+    parts = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        label, _, description = line.partition(":")
+        name = safe_name(label.strip(), "")
+        if not name:
+            raise ValueError(f"the part {line.strip()!r} has no name before its ':'")
+        if any(part.name == name for part in parts):
+            raise ValueError(f"two parts are named {name!r}")
+        parts.append(Part(name, description.strip() or label.strip()))
+    if not parts:
+        raise ValueError("list at least one part, one per line")
+    return parts
+
+
+def views_of(selected):
+    return ["front"] + [view for view in OPTIONAL_VIEWS if selected.get(view)]
+
+
+def checked_settings(model, quality, size):
+    if model not in MODELS:
+        raise ValueError(f"unknown model {model!r}, pick one of {', '.join(MODELS)}")
+    if model == LEGACY_MODEL and quality not in LEGACY_QUALITIES:
+        raise ValueError(f"{model} only has the qualities {', '.join(LEGACY_QUALITIES)}")
+    if model == LEGACY_MODEL and size not in LEGACY_SIZES:
+        raise ValueError(f"{model} only has the sizes {', '.join(LEGACY_SIZES)}")
+    return ImageSettings(model, quality, size)
+
+
+def prompt_for(template, directives, part, view):
+    text = f"{template.strip()}\n\n{directives.strip()}".strip()
+    for placeholder, value in (("{part}", part.name.replace("_", " ")), ("{description}", part.description),
+                               ("{view}", VIEW_DESCRIPTIONS[view])):
+        text = text.replace(placeholder, value)
+    return text
+
+
+def gpt_image_inputs(prompt, images, settings):
+    inputs = {
+        "prompt": prompt,
+        "model": settings.model,
+        "model.size": settings.size,
+        "model.background": "transparent",
+        "model.quality": settings.quality,
+        "n": 1,
+        "seed": 0,
+    }
+    if settings.model != LEGACY_MODEL:
+        inputs["model.custom_width"] = 1024
+        inputs["model.custom_height"] = 1024
+    for number, image in enumerate(images, 1):
+        inputs[f"model.images.image_{number}"] = image
+    return inputs
+
+
+def part_views_graph(builder, concept, parts, views, prompts, settings, folder):
+    directives, front_prompt, view_prompt = prompts
+    previous = None
+    for part in parts:
+        front = builder.node(GPT_IMAGE_NODE, **gpt_image_inputs(
+            prompt_for(front_prompt, directives, part, "front"), [concept], settings))
+        for view in views:
+            if view == "front":
+                image = front
+            else:
+                image = builder.node(GPT_IMAGE_NODE, **gpt_image_inputs(
+                    prompt_for(view_prompt, directives, part, view), [front.out(0), concept], settings))
+            save_inputs = {"image": image.out(0), "folder": folder, "part": part.name, "view": view}
+            if previous is not None:
+                save_inputs["previous"] = previous
+            previous = builder.node(SAVE_NODE, **save_inputs).out(0)
+    return previous
+
+
+def next_run_folder(output_directory, name):
+    number = 1
+    while (os.path.exists(os.path.join(output_directory, f"{name}_{number:05}"))
+           or os.path.exists(os.path.join(output_directory, f"{name}_{number:05}.zip"))):
+        number += 1
+    return f"{name}_{number:05}"
+
+
+def png_of(image):
+    pixels = (image[0].clamp(0, 1).cpu().numpy() * 255).round().astype(numpy.uint8)
+    channels = 4 if pixels.shape[-1] >= 4 else 3
+    buffer = io.BytesIO()
+    Image.fromarray(pixels[..., :channels], "RGBA" if channels == 4 else "RGB").save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def view_path(folder, part, view):
+    return os.path.join(folder, part, f"{part}-{view}.png")
+
+
+def saved_pngs(folder):
+    found = []
+    for root, _, files in os.walk(folder):
+        found.extend(os.path.join(root, name) for name in files if name.endswith(".png"))
+    return sorted(found)
+
+
+def write_zip(folder, zip_path):
+    temporary = f"{zip_path}.partial"
+    with zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in saved_pngs(folder):
+            archive.write(path, os.path.relpath(path, folder).replace(os.sep, "/"))
+    os.replace(temporary, zip_path)

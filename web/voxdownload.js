@@ -2,7 +2,8 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
 
-const NODE_TYPES = new Set(["SaveVoxelsAsVox", "SaveVoxelsToVoxCollection"]);
+const NODE_TYPES = new Set(["SaveVoxelsAsVox", "SaveVoxelsToVoxCollection", "GeneratePartViews", "SavePartView"]);
+const ZIP_TYPES = new Set(["GeneratePartViews", "SavePartView"]);
 const LOADER_TYPES = new Set(["LoadNumberedImage", "LoadNumberedViews"]);
 const HISTORY_LENGTH = 64;
 
@@ -54,8 +55,8 @@ function showDownload(node, voxFile) {
 }
 
 
-function addDownloadButton(node) {
-  node.downloadButton = node.addWidget("button", "Download .vox", null, () => downloadLatest(node));
+function addDownloadButton(node, extension) {
+  node.downloadButton = node.addWidget("button", `Download ${extension}`, null, () => downloadLatest(node));
   node.downloadButton.serialize = false;
 }
 
@@ -177,7 +178,7 @@ app.registerExtension({
     const onNodeCreated = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function () {
       onNodeCreated?.apply(this, arguments);
-      addDownloadButton(this);
+      addDownloadButton(this, ZIP_TYPES.has(nodeData.name) ? ".zip" : ".vox");
     };
 
     const onExecuted = nodeType.prototype.onExecuted;

@@ -1,0 +1,134 @@
+{
+  "id": "3c8e1a52-6b7d-4f0e-9a21-5d4c7b8e2f10",
+  "revision": 0,
+  "last_node_id": 3,
+  "last_link_id": 1,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "LoadImage",
+      "pos": [
+        0,
+        0
+      ],
+      "size": [
+        400,
+        460
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            1
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage",
+        "cnr_id": "comfy-core"
+      },
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "title": "Concept Art",
+      "widgets_values": [
+        "concept.png",
+        "image"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "GeneratePartViews",
+      "pos": [
+        460,
+        0
+      ],
+      "size": [
+        520,
+        900
+      ],
+      "inputs": [
+        {
+          "name": "concept",
+          "type": "IMAGE",
+          "link": 1
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "GeneratePartViews",
+        "cnr_id": "voxel-comfy-nodes"
+      },
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "title": "Generate Part Views",
+      "widgets_values": [
+        "condenser: the air conditioner unit on the wall\nlamp: the street lamp",
+        "Show only the {part}: no other objects, no floor, no cast shadow, no text or labels.\nFlat, even, shadowless lighting that shows the true colors of its materials, with no highlights, reflections or ambient occlusion.\nOrthographic view without perspective, the whole {part} centered in the picture with a small margin.\nTransparent background.",
+        "The image is concept art of a scene. Draw only the {part}, {description}, seen {view}.",
+        "The first image shows the {part} from the front, the second is the concept art it comes from. Draw the same {part}, identical in shape, proportions, colors and details, seen {view}.",
+        true,
+        true,
+        true,
+        true,
+        false,
+        "gpt-image-2.5-flare",
+        "medium",
+        "1024x1024",
+        "part-views"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "MarkdownNote",
+      "pos": [
+        0,
+        -520
+      ],
+      "size": [
+        980,
+        480
+      ],
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "title": "Concept art to part views",
+      "widgets_values": [
+        "## Concept art to part views with GPT Image\n1. Load the concept art on **Concept Art**.\n2. List the parts on **Generate Part Views**, one per line, as `name` or `name: description`. The name names the part's folder and pictures, the description tells GPT Image which part it is.\n3. Pick the views, then press **Run** and **Download**.\n\nEach part's front is drawn from the concept art, then each other view from that front and the concept art, all with a transparent background. **directives** is added to every prompt; {part}, {description} and {view} are replaced. Views follow the voxel painter's conventions: left and right have the part's front towards that side of the picture, top has its front at the bottom.\n\nThe zip, `output/<name>_<number>.zip`, has a folder per part of `<part>-<view>.png` pictures. GPT Image runs on Comfy's API nodes: sign in to a Comfy account with credits. Each part costs one call per view; the price shows on Comfy's GPT Image node."
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.7,
+      "offset": [
+        200,
+        600
+      ]
+    }
+  },
+  "version": 0.4
+}

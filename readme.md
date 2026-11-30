@@ -12,6 +12,8 @@ The nodes appear under the `vexel` category:
 - **Frame Front, Side and Back Views**: a front, a side and an optional back picture from Load Image nodes, framed for Pixal3D Multi-View Conditioning.
 - **Paint Hunyuan3D Voxels from Views**: colors a Hunyuan3D shape from any of a front, left, right, back, top and bottom picture.
 - **Voxelize Textured Hunyuan3D Mesh**: turns a mesh painted by Hunyuan3DWrapper into colored voxels, averaging several texture samples into each.
+- **Generate Part Views with GPT Image**: draws the parts listed of a concept art from the front, back, left, right, top and bottom, zipped as a folder per part.
+- **Save Part View to Zip**: saves one view into the zip; Generate Part Views uses it for every view.
 
 Both save nodes have a **Download** button that fetches their latest file to the machine running the browser.
 
@@ -85,6 +87,18 @@ It needs `hunyuan3d-dit-v2-mv-turbo_fp16.safetensors` in `models/checkpoints`; t
 2. Set **maximum_size** on **Save Voxel Model**, then **Run** and **Download**. **Save Textured Mesh** keeps the painted mesh in `output/3D`.
 
 The painter only takes the front: **Frame Front for Delight** puts it on gray (**background** 0.8) for the delight model, the painter paints six views of the shape from it, and they are baked into the mesh's texture. **Voxelize Textured Hunyuan3D Mesh** samples that texture at **resolution** voxels along the longest axis, **samples_per_voxel** samples averaged into each, and Save Voxel Model averages those down to **maximum_size**.
+
+## Part views
+`example_workflows/gpt_image_part_views.json` turns concept art into pictures of its parts from every side, ready for the voxel templates:
+1. Load the concept art on **Concept Art**.
+2. List the parts on **Generate Part Views**, one per line, as `name` or `name: description`: the name names the part's folder and pictures, the description tells GPT Image which part of the concept art it is.
+3. Pick the views, then **Run** and **Download**.
+
+Each part's front is drawn from the concept art, then each other view from that front and the concept art, all on a transparent background. **directives** is added to every prompt, with `{part}`, `{description}` and `{view}` replaced; **front_prompt** and **view_prompt** are the rest of each prompt. The views follow Paint Hunyuan3D Voxels from Views: left and right have the part's front towards that side of the picture, back has its left on the left, top has its front at the bottom and bottom its front at the top.
+
+Every run saves `output/<name>_<number>.zip`, with a `<part>/<part>-<view>.png` picture per view, and the same pictures in `output/<name>_<number>/`; the zip is rewritten after every view, so a failed run keeps the views it finished.
+
+GPT Image runs through ComfyUI's API nodes, billed to the Comfy account signed in, which needs credits. Each part takes one call per view.
 
 ## Inputs
 - `up_axis`: texture voxels and Pixal3D structures are `y`, TRELLIS.2 structures are `z`.

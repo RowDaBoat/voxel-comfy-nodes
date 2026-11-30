@@ -9,6 +9,7 @@ import unittest
 import zipfile
 
 import torch
+from PIL import Image
 
 
 PACKAGE_PARENT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -827,6 +828,140 @@ class FrontAndSideTests(unittest.TestCase):
             self.frame("left", front=(image, torch.zeros((1, 64, 64))))
         with self.assertRaisesRegex(ValueError, "side picture has no transparency"):
             self.frame("left", side=(image, torch.zeros((1, 20, 20))))
+
+
+class FakeGraphNode:
+    def __init__(self, id, class_type, inputs):
+        self.id, self.class_type, self.inputs = id, class_type, inputs
+
+    def out(self, index):
+        return [self.id, index]
+
+
+class FakeGraphBuilder:
+    def __init__(self):
+        self.nodes = {}
+
+    def node(self, class_type, **inputs):
+        node = FakeGraphNode(f"part.{len(self.nodes) + 1}", class_type, inputs)
+        self.nodes[node.id] = node
+        return node
+
+    def finalize(self):
+        return {id: {"class_type": node.class_type, "inputs": node.inputs} for id, node in self.nodes.items()}
+
+
+class FakeDynamicPrompt:
+    def get_node(self, unique_id):
+        return {"inputs": {"concept": ["7", 0]}}
+
+
+class PartViewsTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.mkdtemp()
+        sys.modules["folder_paths"] = fake_folder_paths(self.directory)
+        graph_utils = types.ModuleType("comfy_execution.graph_utils")
+        graph_utils.GraphBuilder = FakeGraphBuilder
+        sys.modules["comfy_execution"] = types.ModuleType("comfy_execution")
+        sys.modules["comfy_execution.graph_utils"] = graph_utils
+        self.nodes = importlib.import_module("comfyui_vox.nodes")
+        self.nodes.folder_paths = sys.modules["folder_paths"]
+        self.partviews = importlib.import_module("comfyui_vox.partviews")
+
+    def generate(self, parts="condenser: the cream AC unit\nlamp", **overrides):
+        inputs = {"concept": torch.zeros(1, 8, 8, 3), "parts": parts,
+                  "directives": self.partviews.DEFAULT_DIRECTIVES,
+                  "front_prompt": self.partviews.DEFAULT_FRONT_PROMPT,
+                  "view_prompt": self.partviews.DEFAULT_VIEW_PROMPT,
+                  "back": True, "left": True, "right": True, "top": True, "bottom": False,
+                  "model": "gpt-image-2.5-flare", "quality": "medium", "size": "1024x1024", "name": "scene",
+                  "dynprompt": FakeDynamicPrompt(), "unique_id": "9"}
+        inputs.update(overrides)
+        return self.nodes.GeneratePartViews().generate(**inputs)["expand"]
+
+    def of_type(self, graph, class_type):
+        return [node for node in graph.values() if node["class_type"] == class_type]
+
+    def test_parts_are_one_per_line_with_an_optional_description(self):
+        parts = self.partviews.parts_of("condenser: the cream AC unit, rusty\n\n  street lamp  \n")
+        self.assertEqual([(part.name, part.description) for part in parts],
+                         [("condenser", "the cream AC unit, rusty"), ("street_lamp", "street lamp")])
+
+    def test_parts_with_the_same_name_or_none_are_refused(self):
+        for text in ("lamp\nlamp: again", "", ": no name"):
+            with self.assertRaises(ValueError):
+                self.partviews.parts_of(text)
+
+    def test_every_part_gets_a_front_from_the_concept_and_each_view_from_the_front(self):
+        graph = self.generate()
+        images = self.of_type(graph, "OpenAIGPTImageNodeV2")
+        self.assertEqual(len(images), 10)
+        fronts = [node for node in images if "model.images.image_2" not in node["inputs"]]
+        self.assertEqual(len(fronts), 2)
+        self.assertTrue(all(node["inputs"]["model.images.image_1"] == ["7", 0] for node in fronts))
+        front_ids = {id for id, node in graph.items() if node in fronts}
+        for node in images:
+            if node not in fronts:
+                self.assertIn(node["inputs"]["model.images.image_1"][0], front_ids)
+                self.assertEqual(node["inputs"]["model.images.image_2"], ["7", 0])
+
+    def test_pictures_ask_for_a_transparent_background_with_the_chosen_settings(self):
+        node = self.of_type(self.generate(quality="high", size="1536x1024"), "OpenAIGPTImageNodeV2")[0]
+        self.assertEqual((node["inputs"]["model"], node["inputs"]["model.quality"], node["inputs"]["model.size"],
+                          node["inputs"]["model.background"]), ("gpt-image-2.5-flare", "high", "1536x1024",
+                                                                 "transparent"))
+
+    def test_prompts_carry_the_part_its_view_and_the_directives(self):
+        images = self.of_type(self.generate(parts="lamp: the street lamp", directives="Keep {part} unlit."),
+                              "OpenAIGPTImageNodeV2")
+        prompts = [node["inputs"]["prompt"] for node in images]
+        self.assertIn("the street lamp", prompts[0])
+        self.assertTrue(all(prompt.endswith("Keep lamp unlit.") for prompt in prompts))
+        self.assertTrue(any("its front towards the left of the picture" in prompt for prompt in prompts))
+        self.assertTrue(any("its front at the bottom of the picture" in prompt for prompt in prompts))
+
+    def test_saves_name_each_view_and_follow_each_other(self):
+        graph = self.generate(right=False, top=False)
+        saves = self.of_type(graph, "SavePartView")
+        self.assertEqual([(node["inputs"]["part"], node["inputs"]["view"]) for node in saves],
+                         [("condenser", "front"), ("condenser", "back"), ("condenser", "left"),
+                          ("lamp", "front"), ("lamp", "back"), ("lamp", "left")])
+        self.assertNotIn("previous", saves[0]["inputs"])
+        save_ids = [id for id, node in graph.items() if node["class_type"] == "SavePartView"]
+        for earlier, later in zip(save_ids, saves[1:]):
+            self.assertEqual(later["inputs"]["previous"], [earlier, 0])
+        self.assertEqual({node["inputs"]["folder"] for node in saves}, {"scene_00001"})
+
+    def test_settings_a_model_does_not_have_are_refused(self):
+        with self.assertRaises(ValueError):
+            self.generate(model="gpt-image-1.5", quality="max")
+        with self.assertRaises(ValueError):
+            self.generate(model="gpt-image-1.5", size="2048x2048")
+
+    def test_each_run_gets_its_own_folder(self):
+        os.makedirs(os.path.join(self.directory, "scene_00001"))
+        saves = self.of_type(self.generate(), "SavePartView")
+        self.assertEqual(saves[0]["inputs"]["folder"], "scene_00002")
+
+    def test_saved_views_keep_their_transparency_in_the_zip(self):
+        image = torch.zeros(1, 4, 4, 4)
+        image[0, 1:3, 1:3] = torch.tensor([1.0, 0.5, 0.0, 1.0])
+        save = self.nodes.SavePartView()
+        save.save(image, "scene_00001", "condenser", "front")
+        result = save.save(image, "scene_00001", "lamp", "top", previous="x")
+        zip_path = result["result"][0]
+        self.assertEqual(zip_path, os.path.join(os.path.realpath(self.directory), "scene_00001.zip"))
+        with zipfile.ZipFile(zip_path) as archive:
+            self.assertEqual(sorted(archive.namelist()), ["condenser/condenser-front.png", "lamp/lamp-top.png"])
+            picture = Image.open(io.BytesIO(archive.read("lamp/lamp-top.png")))
+        self.assertEqual(picture.mode, "RGBA")
+        self.assertEqual(picture.getpixel((0, 0))[3], 0)
+        self.assertEqual(picture.getpixel((1, 1)), (255, 128, 0, 255))
+        self.assertEqual(result["ui"]["vox_files"][0], {"filename": "scene_00001.zip", "subfolder": "", "type": "output"})
+
+    def test_a_folder_outside_of_the_output_directory_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.nodes.SavePartView().save(torch.zeros(1, 4, 4, 4), "../elsewhere", "lamp", "front")
 
 
 if __name__ == "__main__":
