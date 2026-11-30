@@ -64,7 +64,7 @@
       "outputs": [],
       "properties": {
         "Node name for S&R": "GeneratePartViews",
-        "cnr_id": "voxel-comfy-nodes"
+        "cnr_id": "comfyui_vox"
       },
       "flags": {},
       "order": 1,
