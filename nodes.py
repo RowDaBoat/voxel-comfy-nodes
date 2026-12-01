@@ -12,10 +12,9 @@ from .voxcollection import write_collection
 from .voxelpainting import VIEWS, Picture, hunyuan_occupancy, painted_voxels, views_of
 from .meshvoxelization import textured_mesh_voxels
 from .partviews import (DEFAULT_DIRECTIVES, DEFAULT_FRONT_PROMPT, DEFAULT_GUIDED_VIEW_PROMPT, DEFAULT_VIEW_PROMPT,
-                        GPT_IMAGE_NODE, GUIDE_INPUTS, GUIDES, MODELS, QUALITIES, SIZES, TRIPO_VIEWS,
-                        VIEW_DESCRIPTIONS, checked_settings, guide_kinds, guided_views_graph, isolated_parts_graph,
-                        next_run_folder, numbered_images, part_views_graph, parts_of, picked, png_of, view_path,
-                        views_of as part_views_of, write_zip)
+                        GPT_IMAGE_NODE, MODELS, QUALITIES, SIZES, TRIPO_VIEWS, VIEW_DESCRIPTIONS, checked_settings,
+                        guided_views_graph, isolated_parts_graph, next_run_folder, numbered_images, part_views_graph,
+                        parts_of, picked, png_of, view_path, views_of as part_views_of, write_zip)
 from .voxelextraction import (voxel_points, rotated_to_z_up, rotated_to_z_up_in_grid, fitted, size_of,
                               grid_resolution_of, placed_in_grid, grid_size_of, with_filled_interior)
 
@@ -661,14 +660,13 @@ class PaintPartViews:
             "required": {
                 "part": ("STRING", {"forceInput": True, "tooltip": "Each part's name, from Isolate Parts."}),
                 "front": ("IMAGE", {"tooltip": "Each part's front, from Isolate Parts."}),
-                "guide": (list(GUIDES), {"default": GUIDES[0], "tooltip": (
-                    "What GPT Image gets for each view's shape and camera, besides the front: Hunyuan3D's "
-                    "surface-normal renders, its painted views, or both.")}),
+                "normal_maps": ("IMAGE", {"tooltip": (
+                    "Hy3D Render MultiView's normal_maps, with Hy3D Camera Config's default six cameras: each view's "
+                    "shape and camera.")}),
                 "directives": ("STRING", {"multiline": True, "default": DEFAULT_DIRECTIVES, "tooltip": (
                     "Rules added to every view's prompt. {part} and {view} are replaced.")}),
                 "view_prompt": ("STRING", {"multiline": True, "default": DEFAULT_GUIDED_VIEW_PROMPT, "tooltip": (
-                    "Paints each view from the front and Hunyuan3D's guide. {guides} is replaced by what each "
-                    "guide image is.")}),
+                    "Paints each view from the front and Hunyuan3D's surface-normal render of it.")}),
                 "left": view_toggle("left", True),
                 "back": view_toggle("back", True),
                 "right": view_toggle("right", True),
@@ -676,33 +674,21 @@ class PaintPartViews:
                 "bottom": view_toggle("bottom", False),
                 **gpt_image_options(),
             },
-            "optional": {
-                "normal_maps": ("IMAGE", {"tooltip": (
-                    "Hy3D Render MultiView's normal_maps, with Hy3D Camera Config's default six cameras.")}),
-                "painted_views": ("IMAGE", {"tooltip": (
-                    "Hy3D Sample MultiView's images, with Hy3D Camera Config's default six cameras.")}),
-            },
             "hidden": {"dynprompt": "DYNPROMPT", "unique_id": "UNIQUE_ID"},
         }
 
-    def paint(self, part, front, guide, directives, view_prompt, left, back, right, top, bottom, model, quality,
-              size, normal_maps=None, painted_views=None, dynprompt=None, unique_id=None):
+    def paint(self, part, front, normal_maps, directives, view_prompt, left, back, right, top, bottom, model,
+              quality, size, dynprompt=None, unique_id=None):
         from comfy_execution.graph_utils import GraphBuilder
         require_gpt_image_node()
         settings = checked_settings(model[0], quality[0], size[0])
-        kinds = guide_kinds(guide[0])
-        connected = {"normals": normal_maps, "painted": painted_views}
-        missing = [kind for kind in kinds if connected[kind] is None]
-        if missing:
-            raise ValueError(f"the {guide[0]} guide needs {' and '.join(GUIDE_INPUTS[kind] for kind in missing)}")
         links = dynprompt[0].get_node(unique_id[0])["inputs"]
-        guides = {kind: links[GUIDE_INPUTS[kind]] for kind in kinds}
         views = part_views_of({"left": left[0], "back": back[0], "right": right[0], "top": top[0],
                                "bottom": bottom[0]})
         builder = GraphBuilder()
-        collected, labels = guided_views_graph(builder, links["front"], guides, part, views,
+        collected, labels = guided_views_graph(builder, links["front"], links["normal_maps"], part, views,
                                                (directives[0], view_prompt[0]), settings)
-        print(f"[PaintPartViews] {len(part)} parts, {len(views) - 1} views each from the {guide[0]} guide")
+        print(f"[PaintPartViews] {len(part)} parts, {len(views) - 1} views each")
         return {"result": (collected.out(0), labels), "expand": builder.finalize()}
 
 

@@ -1021,22 +1021,23 @@ class IsolatedPartsTests(PartGraphTestCase):
             self.assertEqual(sorted(archive.namelist()),
                              ["condenser/condenser-back.png", "condenser/condenser-front.png",
                               "condenser/condenser-left.png", "condenser/condenser-right.png", "lamp/lamp-front.png"])
-        self.assertEqual(result["ui"]["vox_files"][0], {"filename": "scene_00001.zip", "subfolder": "", "type": "output"})
+        self.assertEqual(result["ui"]["vox_files"][0],
+                         {"filename": "scene_00001.zip", "subfolder": "", "type": "output"})
 
 
 class FakeGuidedPrompt:
     def get_node(self, unique_id):
-        return {"inputs": {"part": ["2", 1], "front": ["2", 0], "normal_maps": ["21", 0], "painted_views": ["25", 0]}}
+        return {"inputs": {"part": ["2", 1], "front": ["2", 0], "normal_maps": ["21", 0]}}
 
 
 class PaintedPartViewsTests(PartGraphTestCase):
-    def paint(self, guide="normals", bottom=False, painted_views=None, normal_maps="connected", **overrides):
-        inputs = {"part": ["condenser", "lamp"], "front": [torch.zeros(1, 8, 8, 4)] * 2, "guide": [guide],
+    def paint(self, bottom=False, **overrides):
+        inputs = {"part": ["condenser", "lamp"], "front": [torch.zeros(1, 8, 8, 4)] * 2,
+                  "normal_maps": [torch.zeros(6, 8, 8, 3)] * 2,
                   "directives": ["Keep {part} unlit."], "view_prompt": [self.partviews.DEFAULT_GUIDED_VIEW_PROMPT],
                   "left": [True], "back": [True], "right": [True], "top": [True], "bottom": [bottom],
                   "model": ["gpt-image-2.5-flare"], "quality": ["medium"], "size": ["1024x1024"],
-                  "normal_maps": None if normal_maps is None else [torch.zeros(6, 8, 8, 3)] * 2,
-                  "painted_views": painted_views, "dynprompt": [FakeGuidedPrompt()], "unique_id": ["30"]}
+                  "dynprompt": [FakeGuidedPrompt()], "unique_id": ["30"]}
         inputs.update(overrides)
         return self.nodes.PaintPartViews().paint(**inputs)
 
@@ -1068,20 +1069,17 @@ class PaintedPartViewsTests(PartGraphTestCase):
         self.assertEqual(len(bottoms), 2)
         self.assertTrue(all(self.picks(graph, node)[1]["turned"] for node in bottoms))
 
-    def test_prompts_say_what_each_guide_image_is(self):
-        graph = self.paint(guide="normals and painted", painted_views=[torch.zeros(6, 8, 8, 3)] * 2)["expand"]
+    def test_prompts_say_the_second_image_is_the_views_normal_render(self):
+        graph = self.paint()["expand"]
         view = self.of_type(graph, "OpenAIGPTImageNodeV2")[0]
-        self.assertEqual([pick["images"] for pick in self.picks(graph, view)], [["2", 0], ["21", 0], ["25", 0]])
+        self.assertEqual([pick["images"] for pick in self.picks(graph, view)], [["2", 0], ["21", 0]])
         self.assertIn("Image 2 is a surface-normal render of the condenser's exact shape, as a back elevation",
                       view["inputs"]["prompt"])
-        self.assertIn("Image 3 is a rough painted render", view["inputs"]["prompt"])
         self.assertTrue(view["inputs"]["prompt"].endswith("Keep condenser unlit."))
 
-    def test_a_guide_that_is_not_connected_is_refused(self):
+    def test_settings_a_model_does_not_have_are_refused_when_painting(self):
         with self.assertRaises(ValueError):
-            self.paint(guide="painted")
-        with self.assertRaises(ValueError):
-            self.paint(normal_maps=None)
+            self.paint(model=["gpt-image-1.5"], quality=["max"])
 
     def test_picking_takes_one_camera_and_turns_it_half_way(self):
         views = torch.arange(2 * 2 * 3 * 1, dtype=torch.float32).reshape(2, 2, 3, 1)

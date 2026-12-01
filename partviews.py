@@ -15,19 +15,10 @@ COLLECT_NODE = "CollectPartFronts"
 TRIPO_VIEWS = ("front", "left", "back", "right")
 PICK_NODE = "PickPartImage"
 HUNYUAN_CAMERAS = {"left": (1, False), "back": (2, False), "right": (3, False), "top": (4, False), "bottom": (5, True)}
-GUIDES = ("normals", "painted", "normals and painted")
-GUIDE_INPUTS = {"normals": "normal_maps", "painted": "painted_views"}
-GUIDE_DESCRIPTIONS = {
-    "normals": (
-        "a surface-normal render of the {part}'s exact shape, {view}; its colors only show which way the surface "
-        "faces, they are not the {part}'s colors"
-    ),
-    "painted": (
-        "a rough painted render of the {part}'s exact shape, {view}; its colors and markings are unreliable"
-    ),
-}
 DEFAULT_GUIDED_VIEW_PROMPT = (
-    "Image 1 shows the {part} as a front elevation. {guides} Draw the {part} exactly as the render shows it: the "
+    "Image 1 shows the {part} as a front elevation. Image 2 is a surface-normal render of the {part}'s exact shape, "
+    "{view}; its colors only show which way the surface faces, they are not the {part}'s colors. "
+    "Draw the {part} exactly as the render shows it: the "
     "same outline, size, position and camera, with nothing beyond its outline. Give it the materials, colors, wear "
     "and details of image 1, carried around to this side; where image 1 does not show this side, continue its "
     "materials plausibly."
@@ -165,18 +156,8 @@ def isolated_parts_graph(builder, concept, parts, directives, front_prompt, sett
     return builder.node(COLLECT_NODE, **{f"image_{number}": front.out(0) for number, front in enumerate(fronts, 1)})
 
 
-def guide_kinds(guide):
-    if guide not in GUIDES:
-        raise ValueError(f"unknown guide {guide!r}, pick one of {', '.join(GUIDES)}")
-    return [kind for kind in ("normals", "painted") if kind in guide]
-
-
-def guides_sentence(kinds):
-    return " ".join(f"Image {number} is {GUIDE_DESCRIPTIONS[kind]}." for number, kind in enumerate(kinds, 2))
-
-
-def guided_view_prompt(template, directives, part_name, view, kinds):
-    text = f"{template.strip()}\n\n{directives.strip()}".strip().replace("{guides}", guides_sentence(kinds))
+def guided_view_prompt(template, directives, part_name, view):
+    text = f"{template.strip()}\n\n{directives.strip()}".strip()
     for placeholder, value in (("{part}", part_name.replace("_", " ")), ("{description}", part_name.replace("_", " ")),
                                ("{view}", VIEW_DESCRIPTIONS[view])):
         text = text.replace(placeholder, value)
@@ -187,9 +168,8 @@ def picked_image(builder, images, index, view=-1, turned=False):
     return builder.node(PICK_NODE, images=images, index=index, view=view, turned=turned).out(0)
 
 
-def guided_views_graph(builder, fronts, guides, part_names, views, prompts, settings):
+def guided_views_graph(builder, fronts, normal_maps, part_names, views, prompts, settings):
     directives, view_prompt = prompts
-    kinds = list(guides)
     images = []
     labels = []
     for index, part_name in enumerate(part_names):
@@ -200,9 +180,9 @@ def guided_views_graph(builder, fronts, guides, part_names, views, prompts, sett
             if view == "front":
                 continue
             camera, turned = HUNYUAN_CAMERAS[view]
-            references = [front] + [picked_image(builder, guides[kind], index, camera, turned) for kind in kinds]
+            normals = picked_image(builder, normal_maps, index, camera, turned)
             painted = builder.node(GPT_IMAGE_NODE, **gpt_image_inputs(
-                guided_view_prompt(view_prompt, directives, part_name, view, kinds), references, settings))
+                guided_view_prompt(view_prompt, directives, part_name, view), [front, normals], settings))
             images.append(painted.out(0))
             labels.append(f"{part_name}-{view}")
     collected = builder.node(COLLECT_NODE, **{f"image_{number}": image for number, image in enumerate(images, 1)})
