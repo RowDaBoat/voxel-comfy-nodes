@@ -1025,6 +1025,33 @@ class IsolatedPartsTests(PartGraphTestCase):
                          {"filename": "scene_00001.zip", "subfolder": "", "type": "output"})
 
 
+class IsolatedPartTests(PartGraphTestCase):
+    def isolate(self, part="Keypad Box", description="the box beside the door", **overrides):
+        inputs = {"concept": torch.zeros(1, 8, 8, 3), "part": part, "description": description,
+                  "directives": "Keep {part} unlit.", "front_prompt": self.partviews.DEFAULT_FRONT_PROMPT,
+                  "model": "gpt-image-2.5-flare", "quality": "medium", "size": "auto",
+                  "dynprompt": FakeDynamicPrompt(), "unique_id": "9"}
+        inputs.update(overrides)
+        return self.nodes.IsolatePart().isolate(**inputs)
+
+    def test_one_part_gets_one_front_from_the_concept(self):
+        returned = self.isolate()
+        (front_id, front), = returned["expand"].items()
+        self.assertEqual(front["inputs"]["model.images.image_1"], ["7", 0])
+        self.assertEqual(front["inputs"]["model.size"], "auto")
+        self.assertIn("the box beside the door", front["inputs"]["prompt"])
+        self.assertTrue(front["inputs"]["prompt"].endswith("Keep Keypad Box unlit."))
+        self.assertEqual(returned["result"], ([front_id, 0], "Keypad_Box"))
+
+    def test_an_empty_description_falls_back_to_the_name(self):
+        (front,) = self.isolate(description=" ")["expand"].values()
+        self.assertIn("Draw only the Keypad Box, Keypad Box,", front["inputs"]["prompt"])
+
+    def test_a_part_without_a_name_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.isolate(part="  ")
+
+
 class FakeGuidedPrompt:
     def get_node(self, unique_id):
         return {"inputs": {"part": ["2", 1], "front": ["2", 0], "normal_maps": ["21", 0]}}

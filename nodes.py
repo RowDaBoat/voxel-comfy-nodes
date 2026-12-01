@@ -13,8 +13,8 @@ from .voxelpainting import VIEWS, Picture, hunyuan_occupancy, painted_voxels, vi
 from .meshvoxelization import textured_mesh_voxels
 from .partviews import (DEFAULT_DIRECTIVES, DEFAULT_FRONT_PROMPT, DEFAULT_GUIDED_VIEW_PROMPT, DEFAULT_VIEW_PROMPT,
                         GPT_IMAGE_NODE, MODELS, QUALITIES, SIZES, TRIPO_VIEWS, VIEW_DESCRIPTIONS, checked_settings,
-                        guided_views_graph, isolated_parts_graph, next_run_folder, numbered_images, part_views_graph,
-                        parts_of, picked, png_of, view_path, views_of as part_views_of, write_zip)
+                        front_node, guided_views_graph, isolated_parts_graph, next_run_folder, numbered_images, part_views_graph,
+                        part_of, parts_of, picked, png_of, view_path, views_of as part_views_of, write_zip)
 from .voxelextraction import (voxel_points, rotated_to_z_up, rotated_to_z_up_in_grid, fitted, size_of,
                               grid_resolution_of, placed_in_grid, grid_size_of, with_filled_interior)
 
@@ -586,6 +586,43 @@ class IsolateParts:
         fronts = isolated_parts_graph(builder, concept_link, part_list, directives, front_prompt, settings)
         print(f"[IsolateParts] {len(part_list)} fronts for {folder}")
         return {"result": (fronts.out(0), [part.name for part in part_list], folder), "expand": builder.finalize()}
+
+
+class IsolatePart:
+    CATEGORY = "vexel"
+    RETURN_TYPES = ("IMAGE", "STRING")
+    RETURN_NAMES = ("front", "part")
+    OUTPUT_TOOLTIPS = ("The part's front, with its background in alpha.", "The part's name, safe for file names.")
+    FUNCTION = "isolate"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "concept": ("IMAGE", {"tooltip": "The concept art the part is taken from."}),
+                "part": ("STRING", {"default": "part", "tooltip": "The part's name, used for its file names."}),
+                "description": ("STRING", {"multiline": True, "default": "", "tooltip": (
+                    "Tells GPT Image which part of the concept art it is. Empty uses the name.")}),
+                "directives": ("STRING", {"multiline": True, "default": DEFAULT_DIRECTIVES, "tooltip": (
+                    "Rules added to the prompt. {part}, {description} and {view} are replaced.")}),
+                "front_prompt": ("STRING", {"multiline": True, "default": DEFAULT_FRONT_PROMPT, "tooltip": (
+                    "Draws the part's front from the concept art.")}),
+                **gpt_image_options(),
+            },
+            "hidden": {"dynprompt": "DYNPROMPT", "unique_id": "UNIQUE_ID"},
+        }
+
+    def isolate(self, concept, part, description, directives, front_prompt, model, quality, size, dynprompt=None,
+                unique_id=None):
+        from comfy_execution.graph_utils import GraphBuilder
+        require_gpt_image_node()
+        settings = checked_settings(model, quality, size)
+        isolated = part_of(part, description)
+        concept_link = dynprompt.get_node(unique_id)["inputs"]["concept"]
+        builder = GraphBuilder()
+        front = front_node(builder, concept_link, isolated, directives, front_prompt, settings)
+        print(f"[IsolatePart] {isolated.name}: {isolated.description}")
+        return {"result": (front.out(0), isolated.name), "expand": builder.finalize()}
 
 
 class CollectPartFronts:

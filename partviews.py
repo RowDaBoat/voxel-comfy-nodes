@@ -106,6 +106,13 @@ def parts_of(text):
     return parts
 
 
+def part_of(name, description):
+    part_name = safe_name(name.strip(), "")
+    if not part_name:
+        raise ValueError("name the part")
+    return Part(part_name, description.strip() or name.strip())
+
+
 def views_of(selected):
     return ["front"] + [view for view in OPTIONAL_VIEWS if selected.get(view)]
 
