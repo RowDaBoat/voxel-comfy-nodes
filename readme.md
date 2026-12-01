@@ -100,6 +100,9 @@ Every run saves `output/<name>_<number>.zip`, with a `<part>/<part>-<view>.png` 
 
 GPT Image runs through ComfyUI's API nodes, billed to the Comfy account signed in, which needs credits. Each part takes one call per view.
 
+### With Tripo
+`example_workflows/tripo_part_views.json` does the same with fewer calls: **Isolate Parts with GPT Image** draws each part's front from the concept art, then ComfyUI's **Tripo: Image to Multiview** draws left, back and right from each front, and **Save Part Views to Zip** saves them as above. Isolate Parts sends its fronts one after another, so Tripo and the saver run once per part. Tripo makes no top or bottom, and its own front is left unconnected; wire it to the saver's `front` to keep it instead. Each part takes one GPT Image call and one Tripo call.
+
 ## Inputs
 - `up_axis`: texture voxels and Pixal3D structures are `y`, TRELLIS.2 structures are `z`.
 - `maximum_size`: voxels along the longest axis, larger inputs are downsampled and their colors averaged, 256 at most.

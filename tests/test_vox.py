@@ -856,7 +856,7 @@ class FakeDynamicPrompt:
         return {"inputs": {"concept": ["7", 0]}}
 
 
-class PartViewsTests(unittest.TestCase):
+class PartGraphTestCase(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.mkdtemp()
         sys.modules["folder_paths"] = fake_folder_paths(self.directory)
@@ -868,6 +868,11 @@ class PartViewsTests(unittest.TestCase):
         self.nodes.folder_paths = sys.modules["folder_paths"]
         self.partviews = importlib.import_module("comfyui_vox.partviews")
 
+    def of_type(self, graph, class_type):
+        return [node for node in graph.values() if node["class_type"] == class_type]
+
+
+class PartViewsTests(PartGraphTestCase):
     def generate(self, parts="condenser: the cream AC unit\nlamp", **overrides):
         inputs = {"concept": torch.zeros(1, 8, 8, 3), "parts": parts,
                   "directives": self.partviews.DEFAULT_DIRECTIVES,
@@ -878,9 +883,6 @@ class PartViewsTests(unittest.TestCase):
                   "dynprompt": FakeDynamicPrompt(), "unique_id": "9"}
         inputs.update(overrides)
         return self.nodes.GeneratePartViews().generate(**inputs)["expand"]
-
-    def of_type(self, graph, class_type):
-        return [node for node in graph.values() if node["class_type"] == class_type]
 
     def test_parts_are_one_per_line_with_an_optional_description(self):
         parts = self.partviews.parts_of("condenser: the cream AC unit, rusty\n\n  street lamp  \n")
@@ -961,6 +963,52 @@ class PartViewsTests(unittest.TestCase):
     def test_a_folder_outside_of_the_output_directory_is_refused(self):
         with self.assertRaises(ValueError):
             self.nodes.SavePartView().save(torch.zeros(1, 4, 4, 4), "../elsewhere", "lamp", "front")
+
+
+class IsolatedPartsTests(PartGraphTestCase):
+    def isolate(self, parts="condenser: the cream AC unit\nlamp", **overrides):
+        inputs = {"concept": torch.zeros(1, 8, 8, 3), "parts": parts,
+                  "directives": self.partviews.DEFAULT_DIRECTIVES,
+                  "front_prompt": self.partviews.DEFAULT_FRONT_PROMPT,
+                  "model": "gpt-image-2.5-flare", "quality": "medium", "size": "1024x1024", "name": "scene",
+                  "dynprompt": FakeDynamicPrompt(), "unique_id": "9"}
+        inputs.update(overrides)
+        return self.nodes.IsolateParts().isolate(**inputs)
+
+    def test_each_part_gets_one_front_from_the_concept_collected_in_order(self):
+        returned = self.isolate()
+        graph = returned["expand"]
+        fronts = self.of_type(graph, "OpenAIGPTImageNodeV2")
+        self.assertEqual([node["inputs"]["model.images.image_1"] for node in fronts], [["7", 0], ["7", 0]])
+        self.assertIn("the cream AC unit", fronts[0]["inputs"]["prompt"])
+        self.assertIn("as a front elevation", fronts[1]["inputs"]["prompt"])
+        collect_id, collect = next((id, node) for id, node in graph.items()
+                                   if node["class_type"] == "CollectPartFronts")
+        front_ids = [id for id, node in graph.items() if node["class_type"] == "OpenAIGPTImageNodeV2"]
+        self.assertEqual(collect["inputs"], {"image_1": [front_ids[0], 0], "image_2": [front_ids[1], 0]})
+        self.assertEqual(returned["result"], ([collect_id, 0], ["condenser", "lamp"], "scene_00001"))
+
+    def test_isolating_refuses_what_generating_refuses(self):
+        with self.assertRaises(ValueError):
+            self.isolate(parts="")
+        with self.assertRaises(ValueError):
+            self.isolate(model="gpt-image-1.5", quality="max")
+
+    def test_collected_fronts_keep_their_numbers_order(self):
+        images = {f"image_{number}": number for number in (10, 2, 1)}
+        self.assertEqual(self.nodes.CollectPartFronts().collect(**images), ([1, 2, 10],))
+
+    def test_saving_part_views_writes_the_views_it_is_given_into_the_zip(self):
+        image = torch.zeros(1, 4, 4, 4)
+        save = self.nodes.SavePartViews()
+        save.save("scene_00001", "condenser", front=image, left=image, back=image, right=image)
+        result = save.save("scene_00001", "lamp", front=image, back=None)
+        zip_path = os.path.join(os.path.realpath(self.directory), "scene_00001.zip")
+        with zipfile.ZipFile(zip_path) as archive:
+            self.assertEqual(sorted(archive.namelist()),
+                             ["condenser/condenser-back.png", "condenser/condenser-front.png",
+                              "condenser/condenser-left.png", "condenser/condenser-right.png", "lamp/lamp-front.png"])
+        self.assertEqual(result["ui"]["vox_files"][0], {"filename": "scene_00001.zip", "subfolder": "", "type": "output"})
 
 
 if __name__ == "__main__":

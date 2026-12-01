@@ -11,6 +11,8 @@ from .naming import safe_name
 
 GPT_IMAGE_NODE = "OpenAIGPTImageNodeV2"
 SAVE_NODE = "SavePartView"
+COLLECT_NODE = "CollectPartFronts"
+TRIPO_VIEWS = ("front", "left", "back", "right")
 MODELS = ("gpt-image-2.5-flare", "gpt-image-2.5-sunburst", "gpt-image-1.5")
 LEGACY_MODEL = "gpt-image-1.5"
 QUALITIES = ("low", "medium", "high", "xhigh", "max")
@@ -134,12 +136,25 @@ def gpt_image_inputs(prompt, images, settings):
     return inputs
 
 
+def front_node(builder, concept, part, directives, front_prompt, settings):
+    return builder.node(GPT_IMAGE_NODE, **gpt_image_inputs(
+        prompt_for(front_prompt, directives, part, "front"), [concept], settings))
+
+
+def isolated_parts_graph(builder, concept, parts, directives, front_prompt, settings):
+    fronts = [front_node(builder, concept, part, directives, front_prompt, settings) for part in parts]
+    return builder.node(COLLECT_NODE, **{f"image_{number}": front.out(0) for number, front in enumerate(fronts, 1)})
+
+
+def numbered_images(images):
+    return [images[key] for key in sorted(images, key=lambda key: int(key.rpartition("_")[2]))]
+
+
 def part_views_graph(builder, concept, parts, views, prompts, settings, folder):
     directives, front_prompt, view_prompt = prompts
     previous = None
     for part in parts:
-        front = builder.node(GPT_IMAGE_NODE, **gpt_image_inputs(
-            prompt_for(front_prompt, directives, part, "front"), [concept], settings))
+        front = front_node(builder, concept, part, directives, front_prompt, settings)
         for view in views:
             if view == "front":
                 image = front

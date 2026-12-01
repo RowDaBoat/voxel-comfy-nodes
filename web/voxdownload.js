@@ -2,8 +2,8 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
 
-const NODE_TYPES = new Set(["SaveVoxelsAsVox", "SaveVoxelsToVoxCollection", "GeneratePartViews", "SavePartView"]);
-const ZIP_TYPES = new Set(["GeneratePartViews", "SavePartView"]);
+const NODE_TYPES = new Set(["SaveVoxelsAsVox", "SaveVoxelsToVoxCollection", "GeneratePartViews", "SavePartView", "SavePartViews"]);
+const ZIP_TYPES = new Set(["GeneratePartViews", "SavePartView", "SavePartViews"]);
 const LOADER_TYPES = new Set(["LoadNumberedImage", "LoadNumberedViews"]);
 const HISTORY_LENGTH = 64;
 

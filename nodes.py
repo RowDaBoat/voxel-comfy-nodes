@@ -12,8 +12,9 @@ from .voxcollection import write_collection
 from .voxelpainting import VIEWS, Picture, hunyuan_occupancy, painted_voxels, views_of
 from .meshvoxelization import textured_mesh_voxels
 from .partviews import (DEFAULT_DIRECTIVES, DEFAULT_FRONT_PROMPT, DEFAULT_VIEW_PROMPT, GPT_IMAGE_NODE, MODELS,
-                        QUALITIES, SIZES, VIEW_DESCRIPTIONS, checked_settings, next_run_folder, part_views_graph,
-                        parts_of, png_of, view_path, views_of as part_views_of, write_zip)
+                        QUALITIES, SIZES, TRIPO_VIEWS, VIEW_DESCRIPTIONS, checked_settings, isolated_parts_graph,
+                        next_run_folder, numbered_images, part_views_graph, parts_of, png_of, view_path,
+                        views_of as part_views_of, write_zip)
 from .voxelextraction import (voxel_points, rotated_to_z_up, rotated_to_z_up_in_grid, fitted, size_of,
                               grid_resolution_of, placed_in_grid, grid_size_of, with_filled_interior)
 
@@ -410,6 +411,17 @@ def require_gpt_image_node():
         raise ValueError(f"ComfyUI's {GPT_IMAGE_NODE} node is missing, update ComfyUI and enable its API nodes")
 
 
+def gpt_image_options():
+    return {
+        "model": (list(MODELS), {"default": MODELS[0], "tooltip": (
+            "GPT Image models that return a transparent background.")}),
+        "quality": (list(QUALITIES), {"default": "medium", "tooltip": (
+            "Affects cost and time. gpt-image-1.5 goes up to high.")}),
+        "size": (list(SIZES), {"default": "1024x1024", "tooltip": (
+            "Each picture's size. gpt-image-1.5 goes up to 1536 pixels.")}),
+    }
+
+
 class GeneratePartViews:
     CATEGORY = "vexel"
     RETURN_TYPES = ()
@@ -437,12 +449,7 @@ class GeneratePartViews:
                 "right": view_toggle("right", True),
                 "top": view_toggle("top", True),
                 "bottom": view_toggle("bottom", False),
-                "model": (list(MODELS), {"default": MODELS[0], "tooltip": (
-                    "GPT Image models that return a transparent background.")}),
-                "quality": (list(QUALITIES), {"default": "medium", "tooltip": (
-                    "Affects cost and time. gpt-image-1.5 goes up to high.")}),
-                "size": (list(SIZES), {"default": "1024x1024", "tooltip": (
-                    "Each picture's size. gpt-image-1.5 goes up to 1536 pixels.")}),
+                **gpt_image_options(),
                 "name": ("STRING", {"default": "part-views", "tooltip": (
                     "Saved as output/<name>_<number>.zip, with a <part> folder of <part>-<view>.png pictures, "
                     "and the same pictures in output/<name>_<number>/.")}),
@@ -504,3 +511,100 @@ class SavePartView:
         summary = f"{os.path.basename(path)} saved into {zip_path}"
         print(f"[SavePartView] {summary}")
         return {"ui": {"text": [summary], "vox_files": [saved_file_of(zip_path)]}, "result": (zip_path,)}
+
+
+class IsolateParts:
+    CATEGORY = "vexel"
+    RETURN_TYPES = ("IMAGE", "STRING", "STRING")
+    RETURN_NAMES = ("front", "part", "folder")
+    OUTPUT_IS_LIST = (True, True, False)
+    OUTPUT_TOOLTIPS = (
+        "Each part's front, one after another: nodes it is connected to run once per part.",
+        "Each part's name, in the same order.",
+        "The folder of this run, output/<name>_<number>.",
+    )
+    FUNCTION = "isolate"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "concept": ("IMAGE", {"tooltip": "The concept art the parts are taken from."}),
+                "parts": ("STRING", {"multiline": True, "default": "", "tooltip": (
+                    "One part per line, as `name` or `name: description`. The name names its folder and pictures, "
+                    "the description tells GPT Image which part of the concept art it is.")}),
+                "directives": ("STRING", {"multiline": True, "default": DEFAULT_DIRECTIVES, "tooltip": (
+                    "Rules added to every front's prompt. {part}, {description} and {view} are replaced.")}),
+                "front_prompt": ("STRING", {"multiline": True, "default": DEFAULT_FRONT_PROMPT, "tooltip": (
+                    "Draws each part's front from the concept art.")}),
+                **gpt_image_options(),
+                "name": ("STRING", {"default": "part-views", "tooltip": (
+                    "Names the run's folder, output/<name>_<number>, and its zip.")}),
+            },
+            "hidden": {"dynprompt": "DYNPROMPT", "unique_id": "UNIQUE_ID"},
+        }
+
+    def isolate(self, concept, parts, directives, front_prompt, model, quality, size, name, dynprompt=None,
+                unique_id=None):
+        from comfy_execution.graph_utils import GraphBuilder
+        require_gpt_image_node()
+        settings = checked_settings(model, quality, size)
+        part_list = parts_of(parts)
+        concept_link = dynprompt.get_node(unique_id)["inputs"]["concept"]
+        folder = next_run_folder(folder_paths.get_output_directory(), safe_name(name, "part-views"))
+        builder = GraphBuilder()
+        fronts = isolated_parts_graph(builder, concept_link, part_list, directives, front_prompt, settings)
+        print(f"[IsolateParts] {len(part_list)} fronts for {folder}")
+        return {"result": (fronts.out(0), [part.name for part in part_list], folder), "expand": builder.finalize()}
+
+
+class CollectPartFronts:
+    CATEGORY = "vexel/internal"
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "collect"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {}}
+
+    def collect(self, **images):
+        return (numbered_images(images),)
+
+
+class SavePartViews:
+    CATEGORY = "vexel"
+    RETURN_TYPES = ()
+    OUTPUT_NODE = True
+    FUNCTION = "save"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "folder": ("STRING", {"forceInput": True, "tooltip": (
+                    "Inside the output directory; the zip of its pictures is saved next to it.")}),
+                "part": ("STRING", {"forceInput": True}),
+                "front": ("IMAGE",),
+            },
+            "optional": {view: ("IMAGE",) for view in TRIPO_VIEWS if view != "front"},
+        }
+
+    @classmethod
+    def IS_CHANGED(cls, **inputs):
+        return float("nan")
+
+    def save(self, folder, part, **views):
+        run_folder = folder_inside(folder_paths.get_output_directory(), folder)
+        part_name = safe_name(part, "part")
+        for view in TRIPO_VIEWS:
+            if views.get(view) is None:
+                continue
+            path = view_path(run_folder, part_name, view)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as file:
+                file.write(png_of(views[view]))
+        zip_path = f"{run_folder}.zip"
+        write_zip(run_folder, zip_path)
+        summary = f"{part_name} saved into {zip_path}"
+        print(f"[SavePartViews] {summary}")
+        return {"ui": {"text": [summary], "vox_files": [saved_file_of(zip_path)]}}
