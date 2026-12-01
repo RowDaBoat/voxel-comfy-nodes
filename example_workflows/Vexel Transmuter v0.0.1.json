@@ -1,0 +1,1491 @@
+{
+  "id": "5b0e7c3a-91d4-4f62-8a1e-3c7d2b9f6e14",
+  "revision": 0,
+  "last_node_id": 40,
+  "last_link_id": 35,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "LoadImage",
+      "pos": [
+        0,
+        0
+      ],
+      "size": [
+        400,
+        460
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            1
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage",
+        "cnr_id": "comfy-core"
+      },
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "title": "Concept Art",
+      "widgets_values": [
+        "concept.png",
+        "image"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "IsolateParts",
+      "pos": [
+        460,
+        0
+      ],
+      "size": [
+        520,
+        760
+      ],
+      "inputs": [
+        {
+          "name": "concept",
+          "type": "IMAGE",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "front",
+          "type": "IMAGE",
+          "links": [
+            2,
+            3,
+            4
+          ],
+          "shape": 6
+        },
+        {
+          "name": "part",
+          "type": "STRING",
+          "links": [
+            33
+          ],
+          "shape": 6
+        },
+        {
+          "name": "folder",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "IsolateParts",
+        "cnr_id": "comfyui_vox"
+      },
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "title": "Isolate Parts",
+      "widgets_values": [
+        "condenser: the air conditioner unit on the wall\nlamp: the street lamp",
+        "Show only the {part}: no other objects, no floor, no cast shadow, and no added text, labels or captions; keep the markings the {part} itself has.\nFlat, even, shadowless lighting that shows the true colors of its materials, with no highlights, reflections or ambient occlusion.\nA flat technical-drawing view: orthographic, no perspective or vanishing points, the camera square to the {part}, the whole {part} centered in the picture with a small margin.\nTransparent background.",
+        "The image is concept art of a scene, drawn from an angled camera. Draw only the {part}, {description}, {view}. Ignore the camera angle and perspective of the concept art, and leave out anything attached to the {part} that is not part of it.",
+        "gpt-image-2.5-flare",
+        "medium",
+        "1024x1024",
+        "part-views"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "PreviewImage",
+      "pos": [
+        1040,
+        -560
+      ],
+      "size": [
+        420,
+        480
+      ],
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 2
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage",
+        "cnr_id": "comfy-core"
+      },
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "widgets_values": [],
+      "title": "Isolated Fronts"
+    },
+    {
+      "id": 4,
+      "type": "FrameFrontView",
+      "pos": [
+        1040,
+        0
+      ],
+      "size": [
+        320,
+        100
+      ],
+      "inputs": [
+        {
+          "name": "front",
+          "type": "IMAGE",
+          "link": 3
+        },
+        {
+          "name": "front_mask",
+          "type": "MASK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "front",
+          "type": "IMAGE",
+          "links": [
+            6
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "FrameFrontView",
+        "cnr_id": "comfyui_vox"
+      },
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "widgets_values": [
+        0.0
+      ],
+      "title": "Frame Front for the Shape"
+    },
+    {
+      "id": 5,
+      "type": "FrameFrontView",
+      "pos": [
+        1040,
+        700
+      ],
+      "size": [
+        320,
+        100
+      ],
+      "inputs": [
+        {
+          "name": "front",
+          "type": "IMAGE",
+          "link": 4
+        },
+        {
+          "name": "front_mask",
+          "type": "MASK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "front",
+          "type": "IMAGE",
+          "links": [
+            14
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "FrameFrontView",
+        "cnr_id": "comfyui_vox"
+      },
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "widgets_values": [
+        0.8
+      ],
+      "title": "Frame Front for Delight"
+    },
+    {
+      "id": 10,
+      "type": "Hy3DModelLoader",
+      "pos": [
+        1040,
+        160
+      ],
+      "size": [
+        340,
+        130
+      ],
+      "inputs": [
+        {
+          "name": "compile_args",
+          "type": "HY3DCOMPILEARGS",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipeline",
+          "type": "HY3DMODEL",
+          "links": [
+            5
+          ]
+        },
+        {
+          "name": "vae",
+          "type": "HY3DVAE",
+          "links": [
+            7
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Hy3DModelLoader",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "widgets_values": [
+        "hunyuan3d-dit-v2-mv_fp16.safetensors",
+        "sdpa",
+        false
+      ]
+    },
+    {
+      "id": 11,
+      "type": "Hy3DGenerateMeshMultiView",
+      "pos": [
+        1420,
+        0
+      ],
+      "size": [
+        340,
+        250
+      ],
+      "inputs": [
+        {
+          "name": "pipeline",
+          "type": "HY3DMODEL",
+          "link": 5
+        },
+        {
+          "name": "front",
+          "type": "IMAGE",
+          "link": 6,
+          "shape": 7
+        },
+        {
+          "name": "left",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "right",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "back",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "latents",
+          "type": "HY3DLATENT",
+          "links": [
+            8
+          ]
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": []
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Hy3DGenerateMeshMultiView",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "widgets_values": [
+        5.5,
+        30,
+        0,
+        "fixed",
+        "FlowMatchEulerDiscreteScheduler"
+      ]
+    },
+    {
+      "id": 12,
+      "type": "Hy3DVAEDecode",
+      "pos": [
+        1800,
+        0
+      ],
+      "size": [
+        320,
+        250
+      ],
+      "inputs": [
+        {
+          "name": "vae",
+          "type": "HY3DVAE",
+          "link": 7
+        },
+        {
+          "name": "latents",
+          "type": "HY3DLATENT",
+          "link": 8
+        }
+      ],
+      "outputs": [
+        {
+          "name": "trimesh",
+          "type": "TRIMESH",
+          "links": [
+            9
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Hy3DVAEDecode",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "widgets_values": [
+        1.01,
+        256,
+        32000,
+        0,
+        "mc",
+        true,
+        true
+      ]
+    },
+    {
+      "id": 13,
+      "type": "Hy3DPostprocessMesh",
+      "pos": [
+        2180,
+        0
+      ],
+      "size": [
+        320,
+        200
+      ],
+      "inputs": [
+        {
+          "name": "trimesh",
+          "type": "TRIMESH",
+          "link": 9
+        }
+      ],
+      "outputs": [
+        {
+          "name": "trimesh",
+          "type": "TRIMESH",
+          "links": [
+            10
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Hy3DPostprocessMesh",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "widgets_values": [
+        true,
+        true,
+        true,
+        50000,
+        false
+      ]
+    },
+    {
+      "id": 14,
+      "type": "Hy3DMeshUVWrap",
+      "pos": [
+        2560,
+        0
+      ],
+      "size": [
+        320,
+        60
+      ],
+      "inputs": [
+        {
+          "name": "trimesh",
+          "type": "TRIMESH",
+          "link": 10
+        }
+      ],
+      "outputs": [
+        {
+          "name": "trimesh",
+          "type": "TRIMESH",
+          "links": [
+            11
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Hy3DMeshUVWrap",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 9,
+      "mode": 0
+    },
+    {
+      "id": 20,
+      "type": "Hy3DCameraConfig",
+      "pos": [
+        1800,
+        360
+      ],
+      "size": [
+        340,
+        180
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "camera_config",
+          "type": "HY3DCAMERA",
+          "links": [
+            12,
+            20,
+            24
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Hy3DCameraConfig",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "widgets_values": [
+        "0, 90, 180, 270, 0, 180",
+        "0, 0, 0, 0, 90, -90",
+        "1, 0.1, 0.5, 0.1, 0.05, 0.05",
+        1.45,
+        1.2
+      ]
+    },
+    {
+      "id": 21,
+      "type": "Hy3DRenderMultiView",
+      "pos": [
+        2560,
+        160
+      ],
+      "size": [
+        340,
+        160
+      ],
+      "inputs": [
+        {
+          "name": "trimesh",
+          "type": "TRIMESH",
+          "link": 11
+        },
+        {
+          "name": "camera_config",
+          "type": "HY3DCAMERA",
+          "link": 12,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "normal_maps",
+          "type": "IMAGE",
+          "links": [
+            18
+          ]
+        },
+        {
+          "name": "position_maps",
+          "type": "IMAGE",
+          "links": [
+            19
+          ]
+        },
+        {
+          "name": "renderer",
+          "type": "MESHRENDER",
+          "links": [
+            23
+          ]
+        },
+        {
+          "name": "masks",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Hy3DRenderMultiView",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "widgets_values": [
+        1024,
+        1024,
+        "world"
+      ]
+    },
+    {
+      "id": 22,
+      "type": "DownloadAndLoadHy3DDelightModel",
+      "pos": [
+        1040,
+        860
+      ],
+      "size": [
+        340,
+        80
+      ],
+      "inputs": [
+        {
+          "name": "compile_args",
+          "type": "HY3DCOMPILEARGS",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "delight_pipe",
+          "type": "HY3DDIFFUSERSPIPE",
+          "links": [
+            13
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "DownloadAndLoadHy3DDelightModel",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "widgets_values": [
+        "hunyuan3d-delight-v2-0"
+      ]
+    },
+    {
+      "id": 23,
+      "type": "Hy3DDelightImage",
+      "pos": [
+        1420,
+        700
+      ],
+      "size": [
+        320,
+        230
+      ],
+      "inputs": [
+        {
+          "name": "delight_pipe",
+          "type": "HY3DDIFFUSERSPIPE",
+          "link": 13
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 14
+        },
+        {
+          "name": "scheduler",
+          "type": "NOISESCHEDULER",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            15,
+            17
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Hy3DDelightImage",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "widgets_values": [
+        50,
+        512,
+        512,
+        1.0,
+        0,
+        "fixed"
+      ]
+    },
+    {
+      "id": 24,
+      "type": "DownloadAndLoadHy3DPaintModel",
+      "pos": [
+        1800,
+        700
+      ],
+      "size": [
+        340,
+        80
+      ],
+      "inputs": [
+        {
+          "name": "compile_args",
+          "type": "HY3DCOMPILEARGS",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "multiview_pipe",
+          "type": "HY3DDIFFUSERSPIPE",
+          "links": [
+            16
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "DownloadAndLoadHy3DPaintModel",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "widgets_values": [
+        "hunyuan3d-paint-v2-0"
+      ]
+    },
+    {
+      "id": 25,
+      "type": "Hy3DSampleMultiView",
+      "pos": [
+        2180,
+        700
+      ],
+      "size": [
+        340,
+        270
+      ],
+      "inputs": [
+        {
+          "name": "pipeline",
+          "type": "HY3DDIFFUSERSPIPE",
+          "link": 16
+        },
+        {
+          "name": "ref_image",
+          "type": "IMAGE",
+          "link": 17
+        },
+        {
+          "name": "normal_maps",
+          "type": "IMAGE",
+          "link": 18
+        },
+        {
+          "name": "position_maps",
+          "type": "IMAGE",
+          "link": 19
+        },
+        {
+          "name": "camera_config",
+          "type": "HY3DCAMERA",
+          "link": 20,
+          "shape": 7
+        },
+        {
+          "name": "scheduler",
+          "type": "NOISESCHEDULER",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            21,
+            22
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Hy3DSampleMultiView",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "widgets_values": [
+        512,
+        25,
+        0,
+        "fixed",
+        1.0
+      ]
+    },
+    {
+      "id": 26,
+      "type": "PreviewImage",
+      "pos": [
+        2560,
+        700
+      ],
+      "size": [
+        520,
+        520
+      ],
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 21
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage",
+        "cnr_id": "comfy-core"
+      },
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "title": "Painted Views"
+    },
+    {
+      "id": 27,
+      "type": "PreviewImage",
+      "pos": [
+        1800,
+        900
+      ],
+      "size": [
+        360,
+        380
+      ],
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 15
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage",
+        "cnr_id": "comfy-core"
+      },
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "title": "Delit Fronts"
+    },
+    {
+      "id": 30,
+      "type": "Hy3DBakeFromMultiview",
+      "pos": [
+        2940,
+        160
+      ],
+      "size": [
+        300,
+        100
+      ],
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 22
+        },
+        {
+          "name": "renderer",
+          "type": "MESHRENDER",
+          "link": 23
+        },
+        {
+          "name": "camera_config",
+          "type": "HY3DCAMERA",
+          "link": 24,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "texture",
+          "type": "IMAGE",
+          "links": [
+            25
+          ]
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            26
+          ]
+        },
+        {
+          "name": "renderer",
+          "type": "MESHRENDER",
+          "links": [
+            27
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Hy3DBakeFromMultiview",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 18,
+      "mode": 0
+    },
+    {
+      "id": 31,
+      "type": "Hy3DMeshVerticeInpaintTexture",
+      "pos": [
+        3320,
+        160
+      ],
+      "size": [
+        300,
+        100
+      ],
+      "inputs": [
+        {
+          "name": "texture",
+          "type": "IMAGE",
+          "link": 25
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 26
+        },
+        {
+          "name": "renderer",
+          "type": "MESHRENDER",
+          "link": 27
+        }
+      ],
+      "outputs": [
+        {
+          "name": "texture",
+          "type": "IMAGE",
+          "links": [
+            28
+          ]
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            29
+          ]
+        },
+        {
+          "name": "renderer",
+          "type": "MESHRENDER",
+          "links": [
+            31
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Hy3DMeshVerticeInpaintTexture",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 19,
+      "mode": 0
+    },
+    {
+      "id": 32,
+      "type": "CV2InpaintTexture",
+      "pos": [
+        3700,
+        160
+      ],
+      "size": [
+        300,
+        110
+      ],
+      "inputs": [
+        {
+          "name": "texture",
+          "type": "IMAGE",
+          "link": 28
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 29
+        }
+      ],
+      "outputs": [
+        {
+          "name": "texture",
+          "type": "IMAGE",
+          "links": [
+            30
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CV2InpaintTexture",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 20,
+      "mode": 0,
+      "widgets_values": [
+        3,
+        "ns"
+      ]
+    },
+    {
+      "id": 33,
+      "type": "Hy3DApplyTexture",
+      "pos": [
+        4080,
+        160
+      ],
+      "size": [
+        300,
+        80
+      ],
+      "inputs": [
+        {
+          "name": "texture",
+          "type": "IMAGE",
+          "link": 30
+        },
+        {
+          "name": "renderer",
+          "type": "MESHRENDER",
+          "link": 31
+        }
+      ],
+      "outputs": [
+        {
+          "name": "trimesh",
+          "type": "TRIMESH",
+          "links": [
+            32
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Hy3DApplyTexture",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 21,
+      "mode": 0
+    },
+    {
+      "id": 34,
+      "type": "Hy3DExportMesh",
+      "pos": [
+        4460,
+        160
+      ],
+      "size": [
+        320,
+        130
+      ],
+      "inputs": [
+        {
+          "name": "trimesh",
+          "type": "TRIMESH",
+          "link": 32
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": 34
+        }
+      ],
+      "outputs": [
+        {
+          "name": "glb_path",
+          "type": "STRING",
+          "links": [
+            35
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Hy3DExportMesh",
+        "cnr_id": "comfyui-hunyuan3dwrapper"
+      },
+      "flags": {},
+      "order": 22,
+      "mode": 0,
+      "title": "Save Textured Mesh",
+      "widgets_values": [
+        "3D/vexel-transmuter",
+        "glb",
+        true
+      ]
+    },
+    {
+      "id": 35,
+      "type": "Preview3D",
+      "pos": [
+        4840,
+        160
+      ],
+      "size": [
+        600,
+        600
+      ],
+      "inputs": [
+        {
+          "name": "model_file",
+          "type": "STRING",
+          "widget": {
+            "name": "model_file"
+          },
+          "link": 35
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Preview3D",
+        "cnr_id": "comfy-core"
+      },
+      "flags": {},
+      "order": 23,
+      "mode": 0,
+      "widgets_values": [
+        ""
+      ],
+      "title": "Textured Mesh"
+    },
+    {
+      "id": 36,
+      "type": "StringConcatenate",
+      "pos": [
+        4080,
+        420
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "inputs": [
+        {
+          "name": "string_b",
+          "type": "STRING",
+          "widget": {
+            "name": "string_b"
+          },
+          "link": 33
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            34
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "StringConcatenate",
+        "cnr_id": "comfy-core"
+      },
+      "flags": {},
+      "order": 24,
+      "mode": 0,
+      "widgets_values": [
+        "3D/vexel-transmuter",
+        "",
+        "/"
+      ],
+      "title": "Mesh Name"
+    },
+    {
+      "id": 40,
+      "type": "MarkdownNote",
+      "pos": [
+        0,
+        -560
+      ],
+      "size": [
+        980,
+        520
+      ],
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "MarkdownNote"
+      },
+      "flags": {},
+      "order": 25,
+      "mode": 0,
+      "widgets_values": [
+        "## Vexel Transmuter v0.0.1\nConcept art to a textured mesh per part, to judge Hunyuan3D's shape and paint before voxelizing.\n\n1. Load the concept art on **Concept Art**.\n2. List the parts on **Isolate Parts**, one per line, as `name` or `name: description`.\n3. Press **Run**.\n\n**Isolate Parts** draws each part's front with GPT Image. Hunyuan3D-2mv builds each part's shape from that front alone. Hunyuan3D-Paint removes the front's lighting, paints the shape from six orthographic cameras (front, left, back, right, top, bottom) and bakes them into a texture. Every node after Isolate Parts runs once per part.\n\nTo judge: **Isolated Fronts**, **Delit Fronts** and **Painted Views** show every part; the meshes are saved as `output/3D/vexel-transmuter/<part>_<number>_.glb`, and **Textured Mesh** shows one of them.\n\nNeeds [ComfyUI-Hunyuan3DWrapper](https://github.com/kijai/ComfyUI-Hunyuan3DWrapper) and `hunyuan3d-dit-v2-mv_fp16.safetensors`; GPT Image runs on Comfy's API nodes, one call per part."
+      ],
+      "title": "Vexel Transmuter v0.0.1"
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "IMAGE"
+    ],
+    [
+      2,
+      2,
+      0,
+      3,
+      0,
+      "IMAGE"
+    ],
+    [
+      3,
+      2,
+      0,
+      4,
+      0,
+      "IMAGE"
+    ],
+    [
+      4,
+      2,
+      0,
+      5,
+      0,
+      "IMAGE"
+    ],
+    [
+      5,
+      10,
+      0,
+      11,
+      0,
+      "HY3DMODEL"
+    ],
+    [
+      6,
+      4,
+      0,
+      11,
+      1,
+      "IMAGE"
+    ],
+    [
+      7,
+      10,
+      1,
+      12,
+      0,
+      "HY3DVAE"
+    ],
+    [
+      8,
+      11,
+      0,
+      12,
+      1,
+      "HY3DLATENT"
+    ],
+    [
+      9,
+      12,
+      0,
+      13,
+      0,
+      "TRIMESH"
+    ],
+    [
+      10,
+      13,
+      0,
+      14,
+      0,
+      "TRIMESH"
+    ],
+    [
+      11,
+      14,
+      0,
+      21,
+      0,
+      "TRIMESH"
+    ],
+    [
+      12,
+      20,
+      0,
+      21,
+      1,
+      "HY3DCAMERA"
+    ],
+    [
+      13,
+      22,
+      0,
+      23,
+      0,
+      "HY3DDIFFUSERSPIPE"
+    ],
+    [
+      14,
+      5,
+      0,
+      23,
+      1,
+      "IMAGE"
+    ],
+    [
+      15,
+      23,
+      0,
+      27,
+      0,
+      "IMAGE"
+    ],
+    [
+      16,
+      24,
+      0,
+      25,
+      0,
+      "HY3DDIFFUSERSPIPE"
+    ],
+    [
+      17,
+      23,
+      0,
+      25,
+      1,
+      "IMAGE"
+    ],
+    [
+      18,
+      21,
+      0,
+      25,
+      2,
+      "IMAGE"
+    ],
+    [
+      19,
+      21,
+      1,
+      25,
+      3,
+      "IMAGE"
+    ],
+    [
+      20,
+      20,
+      0,
+      25,
+      4,
+      "HY3DCAMERA"
+    ],
+    [
+      21,
+      25,
+      0,
+      26,
+      0,
+      "IMAGE"
+    ],
+    [
+      22,
+      25,
+      0,
+      30,
+      0,
+      "IMAGE"
+    ],
+    [
+      23,
+      21,
+      2,
+      30,
+      1,
+      "MESHRENDER"
+    ],
+    [
+      24,
+      20,
+      0,
+      30,
+      2,
+      "HY3DCAMERA"
+    ],
+    [
+      25,
+      30,
+      0,
+      31,
+      0,
+      "IMAGE"
+    ],
+    [
+      26,
+      30,
+      1,
+      31,
+      1,
+      "MASK"
+    ],
+    [
+      27,
+      30,
+      2,
+      31,
+      2,
+      "MESHRENDER"
+    ],
+    [
+      28,
+      31,
+      0,
+      32,
+      0,
+      "IMAGE"
+    ],
+    [
+      29,
+      31,
+      1,
+      32,
+      1,
+      "MASK"
+    ],
+    [
+      30,
+      32,
+      0,
+      33,
+      0,
+      "IMAGE"
+    ],
+    [
+      31,
+      31,
+      2,
+      33,
+      1,
+      "MESHRENDER"
+    ],
+    [
+      32,
+      33,
+      0,
+      34,
+      0,
+      "TRIMESH"
+    ],
+    [
+      33,
+      2,
+      1,
+      36,
+      0,
+      "STRING"
+    ],
+    [
+      34,
+      36,
+      0,
+      34,
+      1,
+      "STRING"
+    ],
+    [
+      35,
+      34,
+      0,
+      35,
+      0,
+      "STRING"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.45,
+      "offset": [
+        200,
+        800
+      ]
+    }
+  },
+  "version": 0.4
+}

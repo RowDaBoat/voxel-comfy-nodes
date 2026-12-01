@@ -333,6 +333,36 @@ class FrameFrontAndSideViews:
         return views["front"], left, right, views.get("back")
 
 
+class FrameFrontView:
+    CATEGORY = "vexel"
+    RETURN_TYPES = ("IMAGE",)
+    RETURN_NAMES = ("front",)
+    OUTPUT_TOOLTIPS = ("The front view on the background, framed square for Hunyuan3D.",)
+    FUNCTION = "frame"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "front": ("IMAGE", {"tooltip": "The subject facing the camera, with its background in alpha."}),
+                "background": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.01, "tooltip": (
+                    "Gray level behind the subject: 0 is black, as Hunyuan3D shapes want, "
+                    "Hunyuan3D's delight model wants about 0.8.")}),
+            },
+            "optional": {
+                "front_mask": ("MASK", {"tooltip": (
+                    "Load Image's mask of the front picture. Without it, the picture's own alpha is used.")}),
+            },
+        }
+
+    def frame(self, front, background, front_mask=None):
+        if front_mask is None and front.shape[-1] >= 4:
+            front_mask = 1.0 - front[..., 3]
+        framed = framed_views({"front": (front, front_mask)}, background)["front"]
+        print(f"[FrameFrontView] {framed.shape[1]}px square on {background}")
+        return (framed,)
+
+
 class PaintVoxelsFromViews:
     CATEGORY = "vexel"
     RETURN_TYPES = ("VOXEL",)

@@ -480,6 +480,19 @@ class FramingBackgroundTests(unittest.TestCase):
         framed, _, _, _ = self.nodes.FrameFrontAndSideViews().frame(front, front_mask, side, side_mask, "left")
         self.assertEqual(framed[0, 0, 0].tolist(), [0.0, 0.0, 0.0])
 
+    def test_a_front_alone_is_framed_from_its_own_alpha(self):
+        front, front_mask = halves_picture(RED, BLUE)
+        with_alpha = torch.cat([front[..., :3], (1.0 - front_mask)[..., None]], dim=-1)
+        (from_alpha,) = self.nodes.FrameFrontView().frame(with_alpha, 0.8)
+        (from_mask,) = self.nodes.FrameFrontView().frame(front, 0.8, front_mask)
+        self.assertTrue(torch.equal(from_alpha, from_mask))
+        self.assertEqual(from_alpha.shape[1], from_alpha.shape[2])
+        self.assertAlmostEqual(from_alpha[0, 0, 0, 0].item(), 0.8, places=5)
+
+    def test_a_front_without_alpha_or_mask_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.nodes.FrameFrontView().frame(torch.ones(1, 4, 4, 3), 0.0)
+
 
 def colored_line(length, color):
     coordinates = torch.tensor([[0, x, 0, 0] for x in range(length)])

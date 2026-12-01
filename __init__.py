@@ -1,4 +1,4 @@
-from .nodes import CollectPartFronts, FrameFrontAndSideViews, GeneratePartViews, IsolateParts, LoadNumberedImage, LoadNumberedViews, PaintVoxelsFromViews, SavePartView, SavePartViews, SaveVoxelsAsVox, SaveVoxelsToVoxCollection, VoxelizeTexturedMesh
+from .nodes import CollectPartFronts, FrameFrontAndSideViews, FrameFrontView, GeneratePartViews, IsolateParts, LoadNumberedImage, LoadNumberedViews, PaintVoxelsFromViews, SavePartView, SavePartViews, SaveVoxelsAsVox, SaveVoxelsToVoxCollection, VoxelizeTexturedMesh
 
 
 NODE_CLASS_MAPPINGS = {
@@ -7,6 +7,7 @@ NODE_CLASS_MAPPINGS = {
     "LoadNumberedImage": LoadNumberedImage,
     "LoadNumberedViews": LoadNumberedViews,
     "FrameFrontAndSideViews": FrameFrontAndSideViews,
+    "FrameFrontView": FrameFrontView,
     "PaintVoxelsFromViews": PaintVoxelsFromViews,
     "VoxelizeTexturedMesh": VoxelizeTexturedMesh,
     "GeneratePartViews": GeneratePartViews,
@@ -21,6 +22,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "LoadNumberedImage": "Load Numbered Image",
     "LoadNumberedViews": "Load Numbered Views",
     "FrameFrontAndSideViews": "Frame Front, Side and Back Views",
+    "FrameFrontView": "Frame Front View",
     "PaintVoxelsFromViews": "Paint Hunyuan3D Voxels from Views",
     "VoxelizeTexturedMesh": "Voxelize Textured Hunyuan3D Mesh",
     "GeneratePartViews": "Generate Part Views with GPT Image",

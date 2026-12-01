@@ -103,6 +103,10 @@ GPT Image runs through ComfyUI's API nodes, billed to the Comfy account signed i
 ### With Tripo
 `example_workflows/tripo_part_views.json` does the same with fewer calls: **Isolate Parts with GPT Image** draws each part's front from the concept art, then ComfyUI's **Tripo: Image to Multiview** draws left, back and right from each front, and **Save Part Views to Zip** saves them as above. Isolate Parts sends its fronts one after another, so Tripo and the saver run once per part. Tripo makes no top or bottom, and its own front is left unconnected; wire it to the saver's `front` to keep it instead. Each part takes one GPT Image call and one Tripo call.
 
+
+## Vexel Transmuter
+`example_workflows/Vexel Transmuter v0.0.1.json` takes concept art to a textured mesh per part, to judge Hunyuan3D's shape and paint before voxelizing: **Isolate Parts with GPT Image** draws each part's front, **Frame Front View** frames it square on black for Hunyuan3D-2mv's shape and on gray for Hunyuan3D's delight model, and Hunyuan3D-Paint paints the shape from six orthographic cameras and bakes a texture. Every node after Isolate Parts runs once per part. **Isolated Fronts**, **Delit Fronts** and **Painted Views** preview every part, and each mesh is saved as `output/3D/vexel-transmuter/<part>_<number>_.glb`.
+
 ## Inputs
 - `up_axis`: texture voxels and Pixal3D structures are `y`, TRELLIS.2 structures are `z`.
 - `maximum_size`: voxels along the longest axis, larger inputs are downsampled and their colors averaged, 256 at most.
