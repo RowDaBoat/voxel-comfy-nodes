@@ -72,7 +72,7 @@
       "title": "Generate Part Views",
       "widgets_values": [
         "condenser: the air conditioner unit on the wall\nlamp: the street lamp",
-        "Show only the {part}: no other objects, no floor, no cast shadow, and no added text, labels or captions; keep the markings the {part} itself has.\nFlat, even, shadowless lighting that shows the true colors of its materials, with no highlights, reflections or ambient occlusion.\nA flat technical-drawing view: orthographic, no perspective or vanishing points, the camera square to the {part}, the whole {part} centered in the picture with a small margin.\nTransparent background.",
+        "Show only the {part}: no other objects, no floor, no cast shadow, and no added text, labels or captions; keep the markings the {part} itself has.\nFlat, even, shadowless lighting that shows the true colors of its materials, with no highlights, reflections or ambient occlusion.\nA flat technical-drawing view: orthographic, no perspective or vanishing points, the camera square to the {part}, the whole {part} centered in the picture with a small margin, the image must not be stretched to fill.\nTransparent background.",
         "The image is concept art of a scene, drawn from an angled camera. Draw only the {part}, {description}, {view}. Ignore the camera angle and perspective of the concept art, and leave out anything attached to the {part} that is not part of it.",
         "The image shows the {part} as a front elevation. Draw the same {part}, identical in shape, proportions, colors and details, {view}. Do not repeat the front view.",
         true,

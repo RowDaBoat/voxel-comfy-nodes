@@ -107,6 +107,8 @@ GPT Image runs through ComfyUI's API nodes, billed to the Comfy account signed i
 ## Vexel Transmuter
 `example_workflows/Vexel Transmuter v0.0.1.json` takes concept art to a textured mesh per part, to judge Hunyuan3D's shape and paint before voxelizing: **Isolate Parts with GPT Image** draws each part's front, **Frame Front View** frames it square on black for Hunyuan3D-2mv's shape and on gray for Hunyuan3D's delight model, and Hunyuan3D-Paint paints the shape from six orthographic cameras and bakes a texture. Every node after Isolate Parts runs once per part. **Isolated Fronts**, **Delit Fronts** and **Painted Views** preview every part, and each mesh is saved as `output/3D/vexel-transmuter/<part>_<number>_.glb`.
 
+`example_workflows/Vexel Transmuter v0.0.2.json` adds **Paint Part Views with GPT Image**: for every part and every view its toggles pick, GPT Image gets the part's front and Hunyuan3D's render of that view, and repaints the view in the front's quality on Hunyuan3D's exact outline and camera. **guide** picks what Hunyuan3D gives it: its surface-normal renders, its painted views, or both. It expects Hy3D Camera Config's default six cameras, and turns the bottom one to the voxel painter's bottom. **GPT Views** previews each part's front and painted views.
+
 ## Inputs
 - `up_axis`: texture voxels and Pixal3D structures are `y`, TRELLIS.2 structures are `z`.
 - `maximum_size`: voxels along the longest axis, larger inputs are downsampled and their colors averaged, 256 at most.

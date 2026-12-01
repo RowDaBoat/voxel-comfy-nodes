@@ -13,6 +13,25 @@ GPT_IMAGE_NODE = "OpenAIGPTImageNodeV2"
 SAVE_NODE = "SavePartView"
 COLLECT_NODE = "CollectPartFronts"
 TRIPO_VIEWS = ("front", "left", "back", "right")
+PICK_NODE = "PickPartImage"
+HUNYUAN_CAMERAS = {"left": (1, False), "back": (2, False), "right": (3, False), "top": (4, False), "bottom": (5, True)}
+GUIDES = ("normals", "painted", "normals and painted")
+GUIDE_INPUTS = {"normals": "normal_maps", "painted": "painted_views"}
+GUIDE_DESCRIPTIONS = {
+    "normals": (
+        "a surface-normal render of the {part}'s exact shape, {view}; its colors only show which way the surface "
+        "faces, they are not the {part}'s colors"
+    ),
+    "painted": (
+        "a rough painted render of the {part}'s exact shape, {view}; its colors and markings are unreliable"
+    ),
+}
+DEFAULT_GUIDED_VIEW_PROMPT = (
+    "Image 1 shows the {part} as a front elevation. {guides} Draw the {part} exactly as the render shows it: the "
+    "same outline, size, position and camera, with nothing beyond its outline. Give it the materials, colors, wear "
+    "and details of image 1, carried around to this side; where image 1 does not show this side, continue its "
+    "materials plausibly."
+)
 MODELS = ("gpt-image-2.5-flare", "gpt-image-2.5-sunburst", "gpt-image-1.5")
 LEGACY_MODEL = "gpt-image-1.5"
 QUALITIES = ("low", "medium", "high", "xhigh", "max")
@@ -52,7 +71,7 @@ DEFAULT_DIRECTIVES = (
     "Flat, even, shadowless lighting that shows the true colors of its materials, "
     "with no highlights, reflections or ambient occlusion.\n"
     "A flat technical-drawing view: orthographic, no perspective or vanishing points, the camera square to the "
-    "{part}, the whole {part} centered in the picture with a small margin.\n"
+    "{part}, the whole {part} centered in the picture with a small margin, the image must not be stretched to fill.\n"
     "Transparent background."
 )
 DEFAULT_FRONT_PROMPT = (
@@ -144,6 +163,59 @@ def front_node(builder, concept, part, directives, front_prompt, settings):
 def isolated_parts_graph(builder, concept, parts, directives, front_prompt, settings):
     fronts = [front_node(builder, concept, part, directives, front_prompt, settings) for part in parts]
     return builder.node(COLLECT_NODE, **{f"image_{number}": front.out(0) for number, front in enumerate(fronts, 1)})
+
+
+def guide_kinds(guide):
+    if guide not in GUIDES:
+        raise ValueError(f"unknown guide {guide!r}, pick one of {', '.join(GUIDES)}")
+    return [kind for kind in ("normals", "painted") if kind in guide]
+
+
+def guides_sentence(kinds):
+    return " ".join(f"Image {number} is {GUIDE_DESCRIPTIONS[kind]}." for number, kind in enumerate(kinds, 2))
+
+
+def guided_view_prompt(template, directives, part_name, view, kinds):
+    text = f"{template.strip()}\n\n{directives.strip()}".strip().replace("{guides}", guides_sentence(kinds))
+    for placeholder, value in (("{part}", part_name.replace("_", " ")), ("{description}", part_name.replace("_", " ")),
+                               ("{view}", VIEW_DESCRIPTIONS[view])):
+        text = text.replace(placeholder, value)
+    return text
+
+
+def picked_image(builder, images, index, view=-1, turned=False):
+    return builder.node(PICK_NODE, images=images, index=index, view=view, turned=turned).out(0)
+
+
+def guided_views_graph(builder, fronts, guides, part_names, views, prompts, settings):
+    directives, view_prompt = prompts
+    kinds = list(guides)
+    images = []
+    labels = []
+    for index, part_name in enumerate(part_names):
+        front = picked_image(builder, fronts, index)
+        images.append(front)
+        labels.append(f"{part_name}-front")
+        for view in views:
+            if view == "front":
+                continue
+            camera, turned = HUNYUAN_CAMERAS[view]
+            references = [front] + [picked_image(builder, guides[kind], index, camera, turned) for kind in kinds]
+            painted = builder.node(GPT_IMAGE_NODE, **gpt_image_inputs(
+                guided_view_prompt(view_prompt, directives, part_name, view, kinds), references, settings))
+            images.append(painted.out(0))
+            labels.append(f"{part_name}-{view}")
+    collected = builder.node(COLLECT_NODE, **{f"image_{number}": image for number, image in enumerate(images, 1)})
+    return collected, labels
+
+
+def picked(images, index, view, turned):
+    image = images[index]
+    if view >= 0:
+        image = image[view:view + 1]
+    if turned:
+        image = image.flip(1).flip(2)
+    return image
 
 
 def numbered_images(images):

@@ -1,4 +1,4 @@
-from .nodes import CollectPartFronts, FrameFrontAndSideViews, FrameFrontView, GeneratePartViews, IsolateParts, LoadNumberedImage, LoadNumberedViews, PaintVoxelsFromViews, SavePartView, SavePartViews, SaveVoxelsAsVox, SaveVoxelsToVoxCollection, VoxelizeTexturedMesh
+from .nodes import CollectPartFronts, FrameFrontAndSideViews, FrameFrontView, GeneratePartViews, IsolateParts, LoadNumberedImage, LoadNumberedViews, PaintPartViews, PaintVoxelsFromViews, PickPartImage, SavePartView, SavePartViews, SaveVoxelsAsVox, SaveVoxelsToVoxCollection, VoxelizeTexturedMesh
 
 
 NODE_CLASS_MAPPINGS = {
@@ -15,6 +15,8 @@ NODE_CLASS_MAPPINGS = {
     "IsolateParts": IsolateParts,
     "CollectPartFronts": CollectPartFronts,
     "SavePartViews": SavePartViews,
+    "PaintPartViews": PaintPartViews,
+    "PickPartImage": PickPartImage,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
     "SaveVoxelsAsVox": "Save Voxels as .vox",
@@ -30,5 +32,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "IsolateParts": "Isolate Parts with GPT Image",
     "CollectPartFronts": "Collect Part Fronts",
     "SavePartViews": "Save Part Views to Zip",
+    "PaintPartViews": "Paint Part Views with GPT Image",
+    "PickPartImage": "Pick Part Image",
 }
 WEB_DIRECTORY = "./web"

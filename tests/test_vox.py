@@ -1024,5 +1024,72 @@ class IsolatedPartsTests(PartGraphTestCase):
         self.assertEqual(result["ui"]["vox_files"][0], {"filename": "scene_00001.zip", "subfolder": "", "type": "output"})
 
 
+class FakeGuidedPrompt:
+    def get_node(self, unique_id):
+        return {"inputs": {"part": ["2", 1], "front": ["2", 0], "normal_maps": ["21", 0], "painted_views": ["25", 0]}}
+
+
+class PaintedPartViewsTests(PartGraphTestCase):
+    def paint(self, guide="normals", bottom=False, painted_views=None, normal_maps="connected", **overrides):
+        inputs = {"part": ["condenser", "lamp"], "front": [torch.zeros(1, 8, 8, 4)] * 2, "guide": [guide],
+                  "directives": ["Keep {part} unlit."], "view_prompt": [self.partviews.DEFAULT_GUIDED_VIEW_PROMPT],
+                  "left": [True], "back": [True], "right": [True], "top": [True], "bottom": [bottom],
+                  "model": ["gpt-image-2.5-flare"], "quality": ["medium"], "size": ["1024x1024"],
+                  "normal_maps": None if normal_maps is None else [torch.zeros(6, 8, 8, 3)] * 2,
+                  "painted_views": painted_views, "dynprompt": [FakeGuidedPrompt()], "unique_id": ["30"]}
+        inputs.update(overrides)
+        return self.nodes.PaintPartViews().paint(**inputs)
+
+    def picks(self, graph, node):
+        return [graph[link[0]]["inputs"] for key, link in sorted(node["inputs"].items())
+                if key.startswith("model.images.")]
+
+    def test_each_view_is_painted_from_the_front_and_its_hunyuan_camera(self):
+        returned = self.paint()
+        graph = returned["expand"]
+        views = self.of_type(graph, "OpenAIGPTImageNodeV2")
+        self.assertEqual(len(views), 8)
+        front, guide = self.picks(graph, views[0])
+        self.assertEqual(front, {"images": ["2", 0], "index": 0, "view": -1, "turned": False})
+        self.assertEqual(guide, {"images": ["21", 0], "index": 0, "view": 2, "turned": False})
+        self.assertEqual(self.picks(graph, views[7])[1]["index"], 1)
+        self.assertEqual(self.picks(graph, views[1])[1]["view"], 1)
+        self.assertEqual(returned["result"][1], ["condenser-front", "condenser-back", "condenser-left",
+                                                 "condenser-right", "condenser-top", "lamp-front", "lamp-back",
+                                                 "lamp-left", "lamp-right", "lamp-top"])
+        collect_id = next(id for id, node in graph.items() if node["class_type"] == "CollectPartFronts")
+        self.assertEqual(returned["result"][0], [collect_id, 0])
+        self.assertEqual(len(graph[collect_id]["inputs"]), 10)
+
+    def test_the_bottom_guide_is_turned_to_the_painters_bottom(self):
+        graph = self.paint(bottom=True)["expand"]
+        bottoms = [node for node in self.of_type(graph, "OpenAIGPTImageNodeV2")
+                   if self.picks(graph, node)[1]["view"] == 5]
+        self.assertEqual(len(bottoms), 2)
+        self.assertTrue(all(self.picks(graph, node)[1]["turned"] for node in bottoms))
+
+    def test_prompts_say_what_each_guide_image_is(self):
+        graph = self.paint(guide="normals and painted", painted_views=[torch.zeros(6, 8, 8, 3)] * 2)["expand"]
+        view = self.of_type(graph, "OpenAIGPTImageNodeV2")[0]
+        self.assertEqual([pick["images"] for pick in self.picks(graph, view)], [["2", 0], ["21", 0], ["25", 0]])
+        self.assertIn("Image 2 is a surface-normal render of the condenser's exact shape, as a back elevation",
+                      view["inputs"]["prompt"])
+        self.assertIn("Image 3 is a rough painted render", view["inputs"]["prompt"])
+        self.assertTrue(view["inputs"]["prompt"].endswith("Keep condenser unlit."))
+
+    def test_a_guide_that_is_not_connected_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.paint(guide="painted")
+        with self.assertRaises(ValueError):
+            self.paint(normal_maps=None)
+
+    def test_picking_takes_one_camera_and_turns_it_half_way(self):
+        views = torch.arange(2 * 2 * 3 * 1, dtype=torch.float32).reshape(2, 2, 3, 1)
+        (picked,) = self.nodes.PickPartImage().pick([torch.zeros(1), views], [1], [1], [True])
+        self.assertEqual(picked[0, :, :, 0].tolist(), [[11.0, 10.0, 9.0], [8.0, 7.0, 6.0]])
+        (whole,) = self.nodes.PickPartImage().pick([views], [0], [-1], [False])
+        self.assertTrue(torch.equal(whole, views))
+
+
 if __name__ == "__main__":
     unittest.main()
